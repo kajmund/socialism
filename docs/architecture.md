@@ -231,6 +231,7 @@ Fail fast on missing required config.
 ## Related docs
 
 - [SWE consumer runbook](guides/swe-consumer.md)
+- [Tabular Review developer runbook](guides/tabular-review.md)
 - [TextUnit knowledge](guides/text-unit-knowledge.md)
 - [Durable research execution](guides/research-durable-execution.md)
 - [Runs: interviews, branches, quality](guides/runs-interviews-and-quality.md)

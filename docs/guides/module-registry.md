@@ -1,20 +1,21 @@
 # Module registry
 
-Product modules (`dd`, `politik`, later a third) declare themselves in
-`backend/app/modules/registry.py`. Shared orchestration (`jobs.py`, Spinndoktor,
-panel engine) looks up the registry — it does not `if mode == "dd" else politik`.
+Product modules declare themselves in `backend/app/modules/registry.py`.
+Shared orchestration (`jobs.py`, Spinndoktor, panel engine) looks up the
+registry — it does not `if mode == "dd" else politik`.
 
 ## Report.mode → module
 
-`Report.mode` is a pipeline discriminator (`quick` / `full` / `dd`), not a module
-id. Each `ModuleManifest` lists the modes it owns in `report_modes`:
+`Report.mode` is a pipeline discriminator (`quick` / `full` / `dd` / …), not a
+module id. Each `ModuleManifest` lists the modes it owns in `report_modes`:
 
-| Module            | `report_modes`     |
-| ----------------- | ------------------ |
-| politik           | `quick`, `full`    |
-| dd                | `dd`               |
-| expertgranskning  | `expertgranskning` |
-| rattsunderlag     | `rattsunderlag`    |
+| Module            | `report_modes`     | Notes |
+| ----------------- | ------------------ | ----- |
+| politik           | `quick`, `full`    | New OASIS politics reports generate as `quick` only; `full` stays registered so stored legacy rows still resolve. UI labels those rows *Full rapport (äldre)*. |
+| dd                | `dd`               | |
+| expertgranskning  | `expertgranskning` | |
+| rattsunderlag     | `rattsunderlag`    | |
+| tabular_review    | _(empty)_          | Opt-in nav module; no report pipeline. See [tabular-review.md](tabular-review.md). |
 
 `module_id_for_report_mode(mode)` returns the unique owner. Unknown or colliding
 modes raise — there is no fallback to `politik`.
