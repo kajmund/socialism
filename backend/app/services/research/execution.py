@@ -47,6 +47,7 @@ from app.services.execution.service import (
     claim_attempt_researching,
     claim_freeze_evidence_set,
     claim_need_execution_running,
+    reopen_need_execution_to_pending,
     complete_need_execution,
     create_evidence_set,
     fail_attempt,
@@ -320,12 +321,14 @@ async def execute_one_need(  # noqa: PLR0913
 ) -> None:
     async with persist_lock, factory() as claim_session:
         with ProgressTracker() as progress:
-            row = await claim_need_execution_running(claim_session, execution_id)
-            if row.status == "running":
+            row, claimed = await claim_need_execution_running(claim_session, execution_id)
+            if claimed:
                 await emit_need_running(claim_session, execution=row)
             await claim_session.commit()
             await progress.publish_committed()
         if row.status in TERMINAL_NEED_EXECUTION_STATUSES:
+            return
+        if not claimed:
             return
 
     try:
@@ -348,6 +351,9 @@ async def execute_one_need(  # noqa: PLR0913
             )
     except BaseException as exc:
         if isinstance(exc, asyncio.CancelledError):
+            async with persist_lock, factory() as release_session:
+                await reopen_need_execution_to_pending(release_session, execution_id)
+                await release_session.commit()
             raise
         _raise_if_write_fenced()
         async with persist_lock, factory() as fail_session:

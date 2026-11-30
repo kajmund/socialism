@@ -22,7 +22,13 @@ from app.services.lagen_nu.question_validation import (
 )
 from app.services import jobs as jobs_service
 from app.services.execution.errors import ExecutionStatusError
-from app.services.execution.service import get_attempt, get_run, new_id, set_attempt_snapshots
+from app.services.execution.service import (
+    get_attempt,
+    get_run,
+    new_id,
+    reopen_running_need_executions,
+    set_attempt_snapshots,
+)
 from app.services.research.claims import (
     claim_research_lease,
     enqueue_research_claim,
@@ -55,6 +61,7 @@ logger = logging.getLogger(__name__)
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 _schedule_hook: Callable[[str], None] | None = None
 _inflight: set[asyncio.Task[None]] = set()
+_claim_executions: dict[str, asyncio.Task[None]] = {}
 _loop_task: asyncio.Task[None] | None = None
 _accepting_work = True
 
@@ -164,6 +171,13 @@ async def accept_attempt_research(
 
 
 async def run_research_claim(attempt_id: str) -> None:
+    prior_exec = _claim_executions.get(attempt_id)
+    if prior_exec is not None and not prior_exec.done():
+        prior_exec.cancel()
+        try:
+            await prior_exec
+        except asyncio.CancelledError:
+            pass
     factory = research_session_factory()
     worker_id = new_id()
     lease_token: str | None = None
@@ -174,6 +188,7 @@ async def run_research_claim(attempt_id: str) -> None:
             return
         lease_token = claimed.lease_token
         start_request = dict(claimed.start_request or {})
+        await reopen_running_need_executions(session, attempt_id)
         await session.commit()
     stop = asyncio.Event()
     lease_lost = asyncio.Event()
@@ -186,6 +201,7 @@ async def run_research_claim(attempt_id: str) -> None:
         ),
         name=f"research-execute:{attempt_id}",
     )
+    _claim_executions[attempt_id] = execute_task
     heartbeat = asyncio.create_task(
         _heartbeat_lease(
             attempt_id,
@@ -205,6 +221,8 @@ async def run_research_claim(attempt_id: str) -> None:
     except Exception:
         logger.exception("Background research failed for attempt %s", attempt_id)
     finally:
+        if _claim_executions.get(attempt_id) is execute_task:
+            _claim_executions.pop(attempt_id, None)
         stop.set()
         heartbeat.cancel()
         try:
