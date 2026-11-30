@@ -11,7 +11,7 @@ När du laddar upp ett underlag läses originaltexten i bakgrunden. Word visas s
 
 ## Läs och markera
 
-1. Öppna **Välj underlag** från till exempel Expertgranskning eller **Föreslå experter**.
+1. Öppna **Välj underlag** från till exempel Expertgranskning eller **Föreslå experter**. Se [Välja och ladda upp underlag i modulerna](valja-underlag-i-modulerna.md).
 2. Välj filen. Dokumentet visas tillsammans med **Dokumentkunskap**.
 3. Medan filen läses och indexeras kan du lämna vyn och komma tillbaka senare.
 4. När texten är klar kan du klicka på dina egna poster. Dokumentet rullar till källavsnittet och visar textmarkeringarna.

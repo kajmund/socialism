@@ -98,6 +98,7 @@ Guider för dig som använder Socialism i webbläsaren. Teknisk setup och arkite
 
 # Expertgranskning
 
+* [Välja och ladda upp underlag i modulerna](valja-underlag-i-modulerna.md) — Mappar, uppladdning, förhandsvisning och rapporter i dialogen Välj underlag
 * [Använda expertgranskning](anvanda-expertgranskning.md) — Ladda upp eller klistra in text, ange granskningsavsikt, välj panel och kör en granskning
 * [Förstå och annotera underlag](forsta-och-annotera-underlag.md) — Lägg till egna fakta, frågor, bokmärken och anteckningar i dokumentet
 * [Använda expertgranskning i bolagsytan](anvanda-expertgranskning-i-bolagsytan.md) — Samma funktion under Bolag-menyn för DD-only-konton
