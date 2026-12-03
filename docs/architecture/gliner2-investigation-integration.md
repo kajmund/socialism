@@ -1,9 +1,14 @@
 # GLiNER2 som valbar förmåga i SWE Investigation — integrationsspec
 
-**Status:** beslutsunderlag och förberedelse. Beslutet är fattat: godkänn GLiNER2
+**Status:** implementerad som opt-in (PR #448); fortfarande avstängd som standard.
+Developer wiring, env gates, and pitfalls:
+[`docs/guides/gliner-span-proposer.md`](../guides/gliner-span-proposer.md).
+
+**Context:** beslutsunderlag och förberedelse. Beslutet är fattat: godkänn GLiNER2
 som **valbar** förmåga i SWE:s Investigation-lager, **avstängd som standard** och
-utan påverkan på dagens Research. Denna spec definierar vad som integreras, hur
-det återanvänds, och vilka acceptanskriterier som gäller före implementation.
+utan påverkan på dagens Research när switchen är av. Denna spec definierar vad som
+integreras, hur det återanvänds, och vilka acceptanskriterier som gällde före
+implementation.
 
 ## 1. Beslutsgrund (mätresultaten, alla frysta i main via PR #443–#446)
 
