@@ -111,11 +111,34 @@ worker. Resume:
 - continues the loop from persisted `research_wave` through the SWE bridge;
   the OverGraph run store is observability only, never the recovery mechanism
 
-Need rows still `running` are retrieved again; evidence item uniqueness
-prevents duplicate items. `CancelledError` and lease-lost fencing leave
-that work recoverable. Actual engine or pre-loop setup failures still
-fail-closed (`created`/`researching` → `failed`, EvidenceSet failed, no
-freeze).
+### Need-execution rows left `running` (main)
+
+`pending_need_pairs` returns every non-terminal need row (`pending` and
+`running`). After reclaim, SWE can map those rows again.
+
+On **main**, `claim_need_execution_running` is only `pending → running`.
+If the row is already `running`, the CAS does not claim it, but
+`execute_one_need` still continues into provider work (it only returns early
+for terminal statuses). Evidence item uniqueness (`delivery_key` / conflict
+targets) still prevents duplicate *items*; it does **not** by itself stop a
+second provider call while a prior in-process worker may still be alive after
+a split-brain reclaim window.
+
+Practical implication for operators/developers:
+
+- After a reclaim, expect possible duplicate provider work until the old
+  worker observes lease-lost and cancels.
+- `CancelledError` on main does not reopen the need row to `pending`.
+
+Tracked hardening (not yet on main):
+[#468](https://github.com/kajmund/socialism/pull/468) reopens in-flight need
+rows on reclaim, returns `(row, claimed)` from the need CAS (including stale
+`running`), skips provider work when `claimed` is false, cancels any prior
+in-process execution for the same attempt, and reopens a need on cancel.
+
+`CancelledError` and lease-lost fencing leave that work recoverable. Actual
+engine or pre-loop setup failures still fail-closed (`created`/`researching`
+→ `failed`, EvidenceSet failed, no freeze).
 
 Startup no longer marks in-flight research failed.
 
