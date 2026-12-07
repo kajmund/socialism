@@ -21,12 +21,13 @@ Varje rad är ett avtal. Varje kolumn är en kategori (till exempel uppsägnings
 
 1. Öppna **Tabular Review** och välj **Ny review**.
 2. Ge reviewn ett namn och spara.
-3. Bocka för de avtal som ska ingå.
+3. Bocka för de avtal som ska ingå. Visas *Inga indexerade avtal ännu* måste avtal laddas upp och indexeras först — se [Förbereda avtal för Tabular Review](forbereda-avtal-for-tabular-review.md).
 4. Lägg till kolumner från ett **klausulankarset** (skapas under **Verktyg** → **SSR-ankare**, typ **Klausul**).
 5. Justera **scoregränsen** om du vill kräva högre eller lägre likhet.
 6. Välj **Fyll tabellen**.
 7. Lägg till eller ta bort **kolumner** när som helst: välj kategori från klausulankarset, ange rubrik och **Lägg till kolumn**, eller **Ta bort kolumn** på en befintlig kolumn.
 8. Använd **Sök** och **Statusfilter** ovanför tabellen för att hitta rader eller celler med till exempel träff, ingen träff eller osäker.
+9. **Sortera tabellen**: klicka på kolumnrubriken **Avtalsnamn** för att växla alfabetisk ordning. Klicka på en **kolumnrubrik** (kategorin) för att sortera efter similarity i just den kolumnen — första klicket ger fallande ordning, nästa klick vänder till stigande. Pilen (↑ / ↓) visar aktiv sortering.
 
 ## Läsa tabellen
 

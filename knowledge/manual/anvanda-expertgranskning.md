@@ -21,7 +21,7 @@ tags: [rapporter]
 
 1. Öppna fliken **Konfiguration** (via **Ny** eller en sparad körning).
 2. Lägg in texten som ska granskas på ett av två sätt:
-   - **Välj underlag** och ladda upp eller återanvänd en egen fil (txt, md, PDF eller Word), inklusive rättsunderlag som du har tagit fram i **Rättsunderlag**, eller öppna **rapporter** under bolagets övriga moduler. Du kan förhandsgranska PDF och Word, dra filer mellan mappar och ta bort en fil med **Ta bort** på raden. Texten läses i bakgrunden redan vid uppladdning. Du kan i stället klistra in text direkt.
+   - **Välj underlag** och ladda upp eller återanvänd en fil eller rapport. Se [Välja och ladda upp underlag i modulerna](valja-underlag-i-modulerna.md). Du kan i stället klistra in text direkt.
    - Klistra in text direkt i dokumentfältet. Titel är valfritt.
 3. Fyll i **Granskningsavsikt** om du vill styra vad experterna ska fokusera på. Till exempel att Devbrains är motpart i avtalet. Fältet är valfritt — lämna det tomt om dokumentet räcker.
 4. Välj en **expertpanel**. Finns ingen panel skapar du en under **Expertpaneler**.

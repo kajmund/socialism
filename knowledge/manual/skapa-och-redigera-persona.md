@@ -21,9 +21,10 @@ I **persona-kompositören** bygger du en agents profil och testar den genom chat
 ## Redigera profil
 
 1. I **Arbetsläge** redigerar du profilen i lager: demografi, värderingar, röst, politik och vardagsdetalj.
-2. Lås enskilda fält om du vill behålla dem vid regenerering.
-3. Växla till **Presentationsläge** för en skrivskyddad presentation av profilen.
-4. Välj **Spara persona** när du är nöjd.
+2. Fältet **Anekdot** (vardagsdetalj) är en kort vardagssituation som ger personan röst i simuleringar. Tomt fält fylls ofta automatiskt när personan skapas via en population; du kan skriva om det här.
+3. Lås enskilda fält om du vill behålla dem vid regenerering.
+4. Växla till **Presentationsläge** för en skrivskyddad presentation av profilen.
+5. Välj **Spara persona** när du är nöjd.
 
 ## Välj verktyg
 
