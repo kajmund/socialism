@@ -27,6 +27,7 @@ Varje rad är ett avtal. Varje kolumn är en kategori (till exempel uppsägnings
 6. Välj **Fyll tabellen**.
 7. Lägg till eller ta bort **kolumner** när som helst: välj kategori från klausulankarset, ange rubrik och **Lägg till kolumn**, eller **Ta bort kolumn** på en befintlig kolumn.
 8. Använd **Sök** och **Statusfilter** ovanför tabellen för att hitta rader eller celler med till exempel träff, ingen träff eller osäker.
+9. **Sortera tabellen**: klicka på kolumnrubriken **Avtalsnamn** för att växla alfabetisk ordning. Klicka på en **kolumnrubrik** (kategorin) för att sortera efter similarity i just den kolumnen — första klicket ger fallande ordning, nästa klick vänder till stigande. Pilen (↑ / ↓) visar aktiv sortering.
 
 ## Läsa tabellen
 

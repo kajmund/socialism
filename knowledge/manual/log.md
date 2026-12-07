@@ -1,5 +1,10 @@
 # Manual update log
 
+## 2026-12-07
+
+* **Simuleringsresultat**: Guiden beskriver dagmarkörer i flödet (händelser, opinionsmätning, intervju per dag) och val av agent när ett förnamn i texten kan höra till flera personer.
+* **Tabular Review**: Guiden beskriver sortering efter avtalsnamn och efter similarity per kolumn.
+
 ## 2026-11-23
 
 * **Tabular Review**: Ny guide för att ladda upp och indexera avtal innan **Dokumenturval**.

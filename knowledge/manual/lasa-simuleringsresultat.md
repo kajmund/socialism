@@ -19,6 +19,8 @@ När en simulering är klar visas resultatet som **försök** på körningen. Du
    - **Nätverk & åtgärder** visar positiv/neutral/negativ fördelning. Ikonen öppnar mer detaljer.
    - **Vanliga fraser** och **Ämnesglidning** sammanfattar mätpunkterna.
    - Resultatet visas som **Flöde** till vänster och **Aktivitet** till höger. Välj **Flöde**, **Aktivitet** eller **Båda**. **Population** (och **Injektorer**) är fällbara listor ovanför flödet — populationen är dold tills du öppnar den. Klicka på en agent för personaprofilen, eller **Intervjua** för att chatta om vad den sett. På klara körningar: stjärnan visar SSR-klassificering, skölden lägger till kommentaren som ankare.
+   - I **flödet** ligger **dagmarkörer** mellan inläggen. Fäll ut en dag för att se hur många inlägg och kommentarer som hör till den. Via dagmarkören kan du öppna **Händelser** (extra åtgärder den dagen), **Opinionsmätning** om du konfigurerat mätning på ticken, och **Intervjua** i kontext av den dagens slut. Samma dag kan också visas som **OASIS-intervju** i sammanfattningen om intervjuer planerats i tidslinjen.
+   - När ett inlägg eller en kommentar nämner ett förnamn som kan höra till flera agenter visas namnet som en länk. Klicka för att välja vem som avses, eller avbryt om du bara läste texten.
 6. Markera minst två försök och välj **Jämför markerade** för att beställa en jämförelserapport. Dokumentikonet beställer rapport för ett enskilt försök.
 7. **Radera** tar bort ett enskilt försök efter bekräftelse.
 
