@@ -7,6 +7,7 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from app.database_url import normalize_database_url
 from app.live_speech_settings import LiveSpeechSettings
 from app.gliner_settings import GlinerSpanProposerSettings
+from app.laya_settings import TabularReviewLayaSettings
 EMBEDDING_MODEL_DIMENSIONS = {
     "text-embedding-3-large": 3072,
     "text-embedding-3-small": 1536,
@@ -103,6 +104,7 @@ class Settings(LiveSpeechSettings, BaseSettings):
     embedding_dimension: int = 3072
     embedding_base_url: str = "https://api.openai.com/v1"
     embedding_timeout_seconds: float = 60.0
+    tabular_review_laya: TabularReviewLayaSettings = TabularReviewLayaSettings()  # Optional local C4 verification of Tabular Review cells; off by default.
     # OpenAI vision for playground image understanding (same API key as embeddings).
     vision_model: str = "gpt-4o-mini"
     vision_timeout_seconds: float = 60.0

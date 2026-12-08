@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.dependencies import get_current_user
+from app.config import settings
 from app.database.models import UserAccount
 from app.services.clause_ssr import owner_select
 from app.services.knowledge.scope import customer_scope
@@ -24,6 +26,7 @@ from app.schemas.tabular_review import (
 from app.services.overgraph.owner_runtime import get_owner_runtime
 from app.services.overgraph.owner_text_units import load_version_vectors
 from app.services.tabular_review.access import require_tabular_review_kund
+from app.services.tabular_review.laya_verification import get_laya_scorer, verify_review
 from app.services.tabular_review.run import fill_review
 from app.services.tabular_review.serialize import (
     cell_out,
@@ -293,6 +296,30 @@ async def run_tabular_review(
     async with factory() as loaded_session:
         loaded = await require_review(loaded_session, review_id, customer_id=kund.id)
         return review_out(loaded, include_candidates=True)
+
+
+@router.post("/{review_id}/laya-verification")
+async def verify_tabular_review(
+    review_id: int,
+    user: UserAccount = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Score stored candidates with the local Laya checkpoint; records events only."""
+    kund, _review = await _gated_review(session, user, review_id)
+    customer_id = kund.id
+    config = settings.tabular_review_laya
+    if not config.checkpoint:
+        raise HTTPException(status_code=409, detail="tabular_review_laya_not_configured")
+    factory = async_sessionmaker(session.bind, expire_on_commit=False, class_=AsyncSession)
+    await session.rollback()
+    scorer = await asyncio.to_thread(get_laya_scorer)
+    try:
+        result = await verify_review(
+            factory, review_id, customer_id=customer_id, scorer=scorer, threshold=config.threshold
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {**result.summary(), "model_id": scorer.model_id, "threshold": config.threshold}
 
 
 async def _cell_for_review(session: AsyncSession, review_id: int, cell_id: int) -> TabularReviewCell:
