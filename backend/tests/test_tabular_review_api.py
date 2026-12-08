@@ -364,3 +364,68 @@ async def test_revoked_anchor_preserves_locked_history_and_blocks_new_match(
             ).scalars().all()
         )
         assert clause_rows == []
+
+
+async def _laya_review(client, factory) -> int:
+    await _enable_module(factory)
+    await _document(factory, doc_id="hit-doc", title="Avtal A")
+    anchor_id = await _clause_set(factory)
+    created = await client.post(
+        "/tabular-reviews",
+        json={
+            "name": "Laya",
+            "document_ids": ["hit-doc"],
+            "columns": [{"title": "Uppsägningstid", "anchor_set_id": anchor_id, "label": "uppsagning"}],
+            "score_threshold": 0.35,
+        },
+    )
+    review_id = created.json()["id"]
+    assert (await client.post(f"/tabular-reviews/{review_id}/run")).status_code == 200
+    return review_id
+
+
+async def test_laya_verification_is_409_when_not_configured(client_db, review_embedder):
+    client, factory = client_db
+    review_id = await _laya_review(client, factory)
+    response = await client.post(f"/tabular-reviews/{review_id}/laya-verification")
+    assert response.status_code == 409
+    assert response.json()["detail"] == "tabular_review_laya_not_configured"
+
+
+async def test_laya_verification_records_events_only(client_db, review_embedder, monkeypatch):
+    from app.api import tabular_reviews as api
+    from app.config import settings
+    from app.laya_settings import TabularReviewLayaSettings
+    from app.services.tabular_review.laya_scoring import RelationScores
+
+    class Scorer:
+        model_id = "fake:c4"
+
+        def score(self, pairs):
+            assert pairs == [("Avtalet anger uppsägningstid.", pairs[0][1])]
+            return [RelationScores(0.8, 0.1, 0.1)]
+
+    client, factory = client_db
+    review_id = await _laya_review(client, factory)
+    before = (await client.get(f"/tabular-reviews/{review_id}")).json()
+    config = TabularReviewLayaSettings.model_construct(checkpoint="/c4", device="cpu", threshold=0.1, batch_size=8)
+    monkeypatch.setattr(settings, "tabular_review_laya", config)
+    monkeypatch.setattr(api, "get_laya_scorer", Scorer)
+
+    response = await client.post(f"/tabular-reviews/{review_id}/laya-verification")
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "cells": 1,
+        "stale_cells": 0,
+        "verdicts": {"confirms": 1},
+        "model_id": "fake:c4",
+        "threshold": 0.1,
+    }
+    after = (await client.get(f"/tabular-reviews/{review_id}")).json()
+    assert after["rows"] == before["rows"]
+    cell_id = after["rows"][0]["cells"][0]["id"]
+    history = (await client.get(f"/tabular-reviews/{review_id}/cells/{cell_id}/history")).json()
+    [event] = [item for item in history if item["action"] == "laya_verification"]
+    assert event["actor_user_id"] == "system"
+    assert event["payload"]["verdict"] == "confirms"
+    assert event["payload"]["candidates"][0]["p_supports"] == 0.8
