@@ -89,6 +89,20 @@ Write paths for anchors already go through Owner; some Tabular snapshot/search
 reads remain Phase C. Prefer fail-closed Owner behavior over local catalog
 fallbacks.
 
+## Later verification (not on `main` yet)
+
+[`tabular-review-later-phases.md`](../specs/tabular-review-later-phases.md)
+allows a **verification** pass over already-filled cells (does not replace SSR
+fill, never writes model confidence as similarity, never auto-promotes anchors).
+
+Open proposal: [#469](https://github.com/kajmund/socialism/pull/469) implements
+that phase with a local **Laya C4** checkpoint (`POST …/laya-verification`,
+optional extra `laya`, nested `TABULAR_REVIEW_LAYA__*` settings). Until that PR
+merges, treat C4 as **out of tree** — do not expect the endpoint, settings, or
+architecture doc on `main`. When it lands, prefer the PR's
+`docs/architecture/tabular-review-laya-verification.md` over inventing a second
+runbook here.
+
 ## Related
 
 - Spec: [tabular-review-ssr-v1.md](../specs/tabular-review-ssr-v1.md)

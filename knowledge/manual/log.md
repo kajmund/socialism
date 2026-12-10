@@ -1,5 +1,9 @@
 # Manual update log
 
+## 2026-12-10
+
+* Docs automation re-verified overview/report menu copy against current SPA module nav and report modes (`quick` for new politik reports; `full` legacy). No operator copy change this run. Developer docs branch refreshed with SWE/Tabular/GLiNER runbooks plus a pointer to open Tabular Laya C4 verification (#469).
+
 ## 2026-12-06
 
 * Docs automation re-verified the 2026-12-03 overview/report menu corrections against current SPA module nav (no operator copy change).
