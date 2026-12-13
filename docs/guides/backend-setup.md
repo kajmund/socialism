@@ -361,6 +361,8 @@ SWE consumer contracts (`-m swe_runtime`) need `make swe-native` first, or run
 | ------- | ------------ |
 | `ModuleNotFoundError: swe_native` / skipped `swe_runtime` tests | Extension not built — run `make swe-native` ([swe-consumer.md](swe-consumer.md)) |
 | Research / result reuse returns HTTP 503 `knowledge_requires_owner_read` with Owner socket configured | `find_completed_research` → `result_search._seeds` still calls `require_current_index()`, which opens the local knowledge catalog; Owner mode forbids that. Graph hybrid candidate search is Owner-backed; Tantivy lexical seeding is not (see [overgraph-owner-retrieval.md](../architecture/overgraph-owner-retrieval.md)). Open fix: [#465](https://github.com/kajmund/socialism/pull/465) |
+| Legal graph write-back aborts with `OwnerReadRequiredError` after partial Owner mutations | On `main`, `persist_extracted_knowledge` still calls transitional `mirror_relationship` even when an Owner client is configured (claims already skip the mirror). Open fix: [#462](https://github.com/kajmund/socialism/pull/462) |
+| Orphan OverGraph TextUnits after a failed ingest commit | On `main`, `persist_segmented_document` writes TextUnits through Owner before the SQL `session.commit()` in `persist_extracted_source`. Open fix: [#440](https://github.com/kajmund/socialism/pull/440) |
 | App exits immediately on boot | Missing/empty selected chat key (`CEREBRAS_API_KEY` or `DEEPSEEK_API_KEY`) |
 | CORS errors from Vite | `ALLOWED_ORIGINS` missing the browser origin |
 | Start returns 400 about OASIS | `SIMULATION_ENGINE=oasis` without `uv sync --extra oasis` or without DeepSeek key mirroring |

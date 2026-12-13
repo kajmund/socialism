@@ -231,6 +231,7 @@ Fail fast on missing required config.
 ## Related docs
 
 - [SWE consumer runbook](guides/swe-consumer.md)
+- [swe-gym experiment runbook](guides/swe-gym.md)
 - [Tabular Review developer runbook](guides/tabular-review.md)
 - [GLiNER2 span proposer runbook](guides/gliner-span-proposer.md)
 - [TextUnit knowledge](guides/text-unit-knowledge.md)

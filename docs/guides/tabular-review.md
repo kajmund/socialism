@@ -96,12 +96,28 @@ allows a **verification** pass over already-filled cells (does not replace SSR
 fill, never writes model confidence as similarity, never auto-promotes anchors).
 
 Open proposal: [#469](https://github.com/kajmund/socialism/pull/469) implements
-that phase with a local **Laya C4** checkpoint (`POST …/laya-verification`,
-optional extra `laya`, nested `TABULAR_REVIEW_LAYA__*` settings). Until that PR
-merges, treat C4 as **out of tree** — do not expect the endpoint, settings, or
-architecture doc on `main`. When it lands, prefer the PR's
-`docs/architecture/tabular-review-laya-verification.md` over inventing a second
-runbook here.
+that phase with a local **Laya C4** checkpoint. Until that PR merges, treat C4
+as **out of tree** — do not expect the endpoint, settings, or architecture doc
+on `main`. When it lands, prefer the PR's
+`docs/architecture/tabular-review-laya-verification.md` over a second runbook.
+
+Verified preview of #469 (branch `feat/laya-c4-tr-verification` only):
+
+| Piece | Detail |
+| --- | --- |
+| Endpoint | `POST /tabular-reviews/{id}/laya-verification` |
+| Input | Already-stored top-5 SSR candidates; claim text `Avtalet anger <column title>.` |
+| Output | One `laya_verification` cell event per scored cell |
+| Verdicts | `confirms` / `suggests_other` / `no_support` / `no_candidates` |
+| Side effects | None on cell status, similarity, selection, locks, or review state |
+| Settings | Nested `tabular_review_laya` via `TABULAR_REVIEW_LAYA__CHECKPOINT` (empty → 409), `__DEVICE`, `__THRESHOLD` (default `0.10`), `__BATCH_SIZE` |
+| Install | `uv sync --extra laya` (`laya==0.4.28`); **conflicts with** `--extra oasis` |
+| DB rule | Short read → score in `asyncio.to_thread` with no connection → short write; stale cells skipped |
+
+Constraints to remember after merge: threshold is provisional (tuned on
+ContractForge bge-m3 candidates, not Socialism's `text-embedding-3-large`
+TextUnits); column titles that are not contract terms score poorly; the
+endpoint is synchronous and slow on CPU; no SPA UI yet.
 
 ## Related
 

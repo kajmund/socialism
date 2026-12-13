@@ -20,7 +20,7 @@ Engine contracts and SWD semantics live in
 | --- | --- |
 | SWD 1.0 schema, Rust kernel, `swe_native` PyO3 module, Python host (`import swe`), journal/budget contracts, package + mutation gates | [`kajmund/swe`](https://github.com/kajmund/swe) |
 | Research wave bridge, host context, OverGraph durable store adapter, exact Jev cache, product handlers | This repo (`backend/app/services/research/swe_bridge.py`, `swe_host/`, `overgraph/workflows.py`, `overgraph/jev_cache.py`) |
-| Gym / Sweycoin experiments that exercise the pinned engine | `crates/swe-gym/` (git deps on the same tag) |
+| Gym / Sweycoin experiments that exercise the pinned engine | `crates/swe-gym/` (git deps on the same tag) — [swe-gym.md](swe-gym.md) |
 
 SWE is the **only** research execution loop. There is no dual runner or
 “if SWE unavailable, fall back” path.
@@ -117,4 +117,5 @@ evidence, quality, assessment, completeness, and freeze.
 - Agent notes: root [`AGENTS.md`](../../AGENTS.md), [`backend/AGENTS.md`](../../backend/AGENTS.md)
 - CI job layout: [ci.md](ci.md)
 - Backend install / env: [backend-setup.md](backend-setup.md)
+- Gym / blindtest experiment crate: [swe-gym.md](swe-gym.md)
 - Standalone extraction archive: [`docs/swe-standalone/`](../swe-standalone/README.md)

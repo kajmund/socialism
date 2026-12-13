@@ -131,10 +131,19 @@ Practical implication for operators/developers:
 - `CancelledError` on main does not reopen the need row to `pending`.
 
 Tracked hardening (not yet on main):
-[#468](https://github.com/kajmund/socialism/pull/468) reopens in-flight need
-rows on reclaim, returns `(row, claimed)` from the need CAS (including stale
-`running`), skips provider work when `claimed` is false, cancels any prior
-in-process execution for the same attempt, and reopens a need on cancel.
+[#468](https://github.com/kajmund/socialism/pull/468) (branch
+`fix/research-need-reclaim-duplicate`):
+
+- `reopen_running_need_executions(attempt_id)` runs after a successful attempt
+  lease reclaim (`running → pending`, clears `started_at`).
+- `claim_need_execution_running` returns `(row, claimed)` and may re-claim a
+  stale `running` row when `started_at` is null or older than
+  `research_claim_lease_seconds`.
+- `execute_one_need` returns early when `claimed` is false (no second provider
+  call).
+- Starting a reclaimed attempt cancels any prior in-process executor for that
+  attempt id.
+- `CancelledError` reopens the need row to `pending` before re-raise.
 
 `CancelledError` and lease-lost fencing leave that work recoverable. Actual
 engine or pre-loop setup failures still fail-closed (`created`/`researching`
