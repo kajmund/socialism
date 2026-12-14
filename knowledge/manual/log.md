@@ -1,5 +1,10 @@
 # Manual update log
 
+## 2026-12-14
+
+* **Klausulankare**: Guiden beskriver hur du skapar en ny fråga (nyckel, kategori, frågetext), förloppet **Föregående**/**Ångra** och räknaren för besvarade/kvar/hoppade över/osäkra.
+* **Tabular Review**: Guiden förtydligar skillnaden mellan status **Osäker** och underetiketter vid **Ingen träff** (låg likhet, inga aktiva ankare, inga kandidater, osäker marginal), samt sortering i tabellen och **Fler kandidater** i Review Mode.
+
 ## 2026-11-02
 
 * **SME**: Guiden för SME-chatten beskriver tvånivå-val av företag/klient och namngiven chatt (**Ny chatt**), samt **Diagram** i arbetsytan (staplar, ringar och siffror med källreferenser).
