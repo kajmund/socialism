@@ -81,9 +81,12 @@ rebuilds the extension when the Makefile target runs.
 - Teach the engine about OverGraph catalogs, prompt catalogs, or research
   domain types — that belongs in Socialism host adapters.
 
-CI rejects a local engine copy via
-`backend/tests/test_swe_dependency_contract.py` and the `swe_runtime` job
-(see [ci.md](ci.md)).
+CI rejects a local engine copy in the `swe_runtime` job via an explicit
+shell step (“Refuse a local engine copy” in `.github/workflows/ci.yml`)
+that asserts forbidden paths are absent and that the installed
+`swe-engine` commit matches the pinned `.swe-source` checkout. The same
+job then runs `tests/test_swe_dependency_contract.py` (and related
+consumer tests) under `-m swe_runtime` (see [ci.md](ci.md)).
 
 ## Codepaths covered by the consumer contracts
 

@@ -63,8 +63,11 @@ the standalone cutover.
 | `RESEARCH_JEV_EVIDENCE_SCREEN_ENABLED` | no | `true` | Shadow-score retrieved evidence. Never deletes evidence |
 | `RESEARCH_CLAIM_LEASE_SECONDS` | no | `60` | Attempt research lease TTL / heartbeat window (5–3600). See [research-durable-execution.md](research-durable-execution.md) |
 | `RESEARCH_WORKER_POLL_SECONDS` | no | `0.5` | Reclaim-loop poll interval for expired research leases |
+| `RESEARCH_WORKER_LOOP_ENABLED` | no | `true` | Start the in-process research reclaim/poll loop on API boot. Tests and one-shot scripts set `false` |
 | `RESEARCH_NEED_TIMEOUT_SECONDS` | no | `900` | Per-need deadline; timeout persists `need_deadline_exceeded` evidence and completes the need |
 | `RESEARCH_NEED_CONCURRENCY` | no | `8` | Max concurrent need executions inside one attempt |
+| `RESEARCH_SOURCE_CONCURRENCY` | no | `1` | Max concurrent providers inside one ResearchNeed (`1` = serial router). See `services/research/concurrency.py` |
+| `RESEARCH_DOCUMENT_CONCURRENCY` | no | `1` | Max concurrent document fetches inside one source (`1` = serial fetch) |
 | `GLINER_SPAN_PROPOSER__ENABLED` | no | `false` | Optional GLiNER2 span step after insufficient assessment. Also needs attempt `configuration_snapshot.gliner_span_proposer=true`. See [gliner-span-proposer.md](gliner-span-proposer.md) |
 | `GLINER_SPAN_PROPOSER__MODEL` | no | `fastino/gliner2.5-multi-v1` | Nested settings; other knobs: `__THRESHOLD`, `__MAX_UNITS_PER_NEED`, `__INFERENCE_TIMEOUT_SECONDS`, … |
 | `OPENAI_API_KEY` | **yes** | — | OpenAI embeddings for SSR reports (separate from chat LLM) |

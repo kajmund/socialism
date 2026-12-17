@@ -22,11 +22,23 @@ Frozen blind-test chain notes live under `docs/architecture/gliner2-*`.
 
 ## When it runs
 
-Both gates must be true, otherwise the step is a no-op:
+Both gates must be true, otherwise the step is a no-op
+(`service.is_opted_in` + `settings.gliner_span_proposer.enabled`):
 
 1. **Global switch:** `settings.gliner_span_proposer.enabled` (env
    `GLINER_SPAN_PROPOSER__ENABLED=true`). Default `false`.
-2. **Per-attempt opt-in:** `ExecutionAttempt.configuration_snapshot["gliner_span_proposer"] is True`.
+2. **Per-attempt opt-in:** `ExecutionAttempt.configuration_snapshot["gliner_span_proposer"] is True`
+   (`OPT_IN_KEY` in `gliner/service.py`).
+
+Set the snapshot when creating the attempt:
+
+```http
+POST /execution/runs/{run_id}/attempts
+{ "attempt_type": "…", "configuration_snapshot": { "gliner_span_proposer": true } }
+```
+
+Clone (`POST /execution/attempts/{id}/clone`) can replace
+`configuration_snapshot` the same way. Env alone is not enough.
 
 Additionally the wave assessment must be `insufficient`, and a need must
 declare `span_types` while still lacking a proposal for the current evidence
@@ -67,10 +79,12 @@ GLINER_SPAN_PROPOSER__THRESHOLD=0.3
    provider `gliner_span_proposer`); assessment is refreshed for the wave
    decision.
 
-`gliner2` is a **heavy optional** dependency (torch + transformers). It is
-not a required backend install. If the global switch is on and the package is
-missing, the step fails loud (`GlinerStepError`) — no silent fallback to
-“extractor only”.
+`gliner2` is a **heavy optional** dependency (torch + transformers). There is
+**no** `[project.optional-dependencies]` extra for it in
+`backend/pyproject.toml` today (unlike `oasis` / proposed `laya`) — install
+the packages into the research runtime yourself. It is not a required
+backend install. If the global switch is on and the package is missing, the
+step fails loud (`GlinerStepError`) — no silent fallback to “extractor only”.
 
 ## Local checks
 
@@ -88,8 +102,8 @@ worker process and both gates enabled.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Step never runs | Global switch off and/or snapshot opt-in missing | Set `GLINER_SPAN_PROPOSER__ENABLED` **and** `configuration_snapshot.gliner_span_proposer=true` |
-| Loud failure mentioning `gliner2` not installed | Switch on without optional runtime | Install torch + transformers + gliner2 in the research runtime, or leave the switch off |
+| Step never runs | Global switch off and/or snapshot opt-in missing | Set `GLINER_SPAN_PROPOSER__ENABLED` **and** create/clone the attempt with `configuration_snapshot.gliner_span_proposer=true` |
+| Loud failure mentioning `gliner2` not installed | Switch on without optional runtime | Install torch + transformers + gliner2 manually (no uv extra); or leave the switch off |
 | Expecting needs to resolve from NER confidence alone | Out of contract | GLiNER proposes; JEV + research assessment decide |
 | Holding a SQL session across inference | Violates AGENTS.md DB rule | Step already releases connections; do not reintroduce held sessions |
 | Treating architecture blind-test docs as the runbook | Those are experiment records | Use this guide for wiring; `docs/architecture/gliner2-*` for measurements |

@@ -53,8 +53,11 @@ Default score threshold: **0.35** (`DEFAULT_SCORE_THRESHOLD`). Ranking is
 deterministic: `(-similarity, text_unit_id)`. Below threshold → cell status
 `no_hit` (“Ingen träff”) — not “clause missing” and not negative evidence.
 `unknown` only when the column allows abstain and top scores are too close.
-Approve/reject writes `TabularReviewVerificationLabel` with
-`activated_as_ssr_anchor=false` always.
+A column with `polarity=negative` that *does* hit stores status
+`negative_hit` (still a positive SSR match against a negative-polarity
+column — not “absence of a clause”). Approve/reject writes
+`TabularReviewVerificationLabel` with `activated_as_ssr_anchor=false`
+always.
 
 `fill_review` releases the SQL connection while loading Owner anchors/units and
 scoring (same DB-before-external rule as the rest of the backend). Locked cells
@@ -106,13 +109,15 @@ Verified preview of #469 (branch `feat/laya-c4-tr-verification` only):
 | Piece | Detail |
 | --- | --- |
 | Endpoint | `POST /tabular-reviews/{id}/laya-verification` |
-| Input | Already-stored top-5 SSR candidates; claim text `Avtalet anger <column title>.` |
-| Output | One `laya_verification` cell event per scored cell |
+| Input | Already-stored top-5 SSR candidates; claim text from `claim_for(title)` → `Avtalet anger <column title>.` |
+| HTTP 200 body | `{cells, stale_cells, verdicts, model_id, threshold}` (`VerificationResult.summary()` + scorer metadata) |
+| Cell events | One `laya_verification` event per scored cell (`tabular_review_cell_events`) |
 | Verdicts | `confirms` / `suggests_other` / `no_support` / `no_candidates` |
 | Side effects | None on cell status, similarity, selection, locks, or review state |
-| Settings | Nested `tabular_review_laya` via `TABULAR_REVIEW_LAYA__CHECKPOINT` (empty → 409), `__DEVICE`, `__THRESHOLD` (default `0.10`), `__BATCH_SIZE` |
+| Settings | Nested `tabular_review_laya` via `TABULAR_REVIEW_LAYA__CHECKPOINT` (empty → **409** `tabular_review_laya_not_configured`), `__DEVICE`, `__THRESHOLD` (default `0.10`), `__BATCH_SIZE` |
+| Startup | Non-empty checkpoint must contain `model.safetensors` **and** `laya` must be importable, or process boot fails (no fallback) |
 | Install | `uv sync --extra laya` (`laya==0.4.28`); **conflicts with** `--extra oasis` |
-| DB rule | Short read → score in `asyncio.to_thread` with no connection → short write; stale cells skipped |
+| DB rule | Short read → score in `asyncio.to_thread` with no connection → short write; cells whose selection/candidates changed mid-score become `stale_cells` |
 
 Constraints to remember after merge: threshold is provisional (tuned on
 ContractForge bge-m3 candidates, not Socialism's `text-embedding-3-large`
