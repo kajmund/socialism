@@ -71,6 +71,19 @@ Full decision record: [docs/architecture/catalog-owner-routing.md](docs/architec
 
 Full standard: [docs/architecture/reuse-before-new.md](docs/architecture/reuse-before-new.md). Example matrix: [docs/architecture/evidence-sufficiency-reuse-audit.md](docs/architecture/evidence-sufficiency-reuse-audit.md).
 
+## Architecture-first RCA (product + engine boundary)
+
+Treat a bug as an RCA before a patch. Inventory existing Owner, SWE, Jev and
+Research-bridge paths first (`Reuse before new` above). Ask: wrong
+architecture; function needed; SWE generic vs Socialism adapter vs Research
+epistemics; would this add a parallel store or keep a retired engine copy.
+
+OverGraph catalogs hold knowledge nodes, relations and provenance. Original
+document bytes stay in the product's document administration / object store,
+not as graph payloads. Do not add a second research scheduler, knowledge
+SQLite, or local SWE engine copy. Research remains a pinned consumer;
+Socialism does not implement Research.
+
 ## Execution policy (workflow-first)
 
 **Deterministic first, Jev second, reusable typed subworkflows third, bounded narrative agent only when Jev says it is necessary and deterministic quality gates permit.** Agent tools are allowlisted typed workflows — not generic search or database tools. Strict prompts, schemas, provenance, budgets, and recursion limits. Do not silently truncate evidence.
