@@ -57,6 +57,12 @@ oasis = [
     "ddgs>=9.0.0",
     "wikipedia>=1.4.0",
 ]
+# Tabular Review verification with a local Laya checkpoint (C4). Install: uv sync --extra laya
+# Justification: a fine-tuned ModernBERT relation classifier (load, tokenize, batch, calibrated
+# probabilities) is not something we write in <30 lines; used only when
+# TABULAR_REVIEW_LAYA__CHECKPOINT is set; torch + transformers, the same weight class as `oasis`.
+# Pinned to the version the C4 measurements were made with.
+laya = ["laya==0.4.28"]
 
 [build-system]
 requires = ["hatchling"]
@@ -67,6 +73,8 @@ packages = ["app"]
 
 [tool.uv]
 add-bounds = "exact"
+# camel-oasis pins transformers<5; laya needs transformers>=5.17. Both are opt-in runtimes.
+conflicts = [[{ extra = "oasis" }, { extra = "laya" }]]
 # camel-oasis pins older transitive deps that lack py3.13 wheels; keep ours.
 override-dependencies = [
     "pytest>=9.1.1",
@@ -153,6 +161,7 @@ tests-max-lines = 1000
 "app/api/reports.py" = 566
 "app/api/runs.py" = 922
 "app/api/ws.py" = 746
+"app/config.py" = 502
 "app/database/models.py" = 3093
 "app/llm/__init__.py" = 648
 "app/schemas/domain.py" = 1415

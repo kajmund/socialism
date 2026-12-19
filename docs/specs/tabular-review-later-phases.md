@@ -22,6 +22,11 @@ column question. That is verification of an existing cell, not a new way
 to fill empty cells. Locked cells stay locked. Do not write Jev
 confidence as similarity.
 
+First implementation: a local Laya checkpoint (C4, fine-tuned for Tabular
+Review) instead of hosted Jev, opt-in via `--extra laya`. It only records
+`laya_verification` cell events; see
+[tabular-review-laya-verification.md](../architecture/tabular-review-laya-verification.md).
+
 ## Value extraction
 
 Price, notice period, renewal dates, and liability caps may be extracted
