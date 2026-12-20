@@ -5,6 +5,9 @@ worker that owns a database lease. `execute_attempt_research` remains the only
 entry point; its wave loop runs on SWE through
 `app/services/research/swe_bridge.py`. There is no fallback path.
 
+**Last verified against `main`:** `3ce0de06` (2026-12-20) — lease defaults
+60s / 0.5s poll; need reclaim still pending→running only (#468 still draft).
+
 ## Claim / lease semantics
 
 `execution_research_claims` is infrastructure, not a second business status.
@@ -111,11 +114,40 @@ worker. Resume:
 - continues the loop from persisted `research_wave` through the SWE bridge;
   the OverGraph run store is observability only, never the recovery mechanism
 
-Need rows still `running` are retrieved again; evidence item uniqueness
-prevents duplicate items. `CancelledError` and lease-lost fencing leave
-that work recoverable. Actual engine or pre-loop setup failures still
-fail-closed (`created`/`researching` → `failed`, EvidenceSet failed, no
-freeze).
+### Need-execution rows left `running` (main)
+
+`pending_need_pairs` returns every non-terminal need row (`pending` and
+`running`). After reclaim, SWE can map those rows again.
+
+On **main**, `claim_need_execution_running` is only `pending → running`.
+If the row is already `running`, the CAS does not claim it, but
+`execute_one_need` still continues into provider work (it only returns early
+for terminal statuses). Evidence item uniqueness (`delivery_key` / conflict
+targets) still prevents duplicate *items*; it does **not** by itself stop a
+second provider call while a prior in-process worker may still be alive after
+a split-brain reclaim window.
+
+Practical implication for operators/developers:
+
+- After a reclaim, expect possible duplicate provider work until the old
+  worker observes lease-lost and cancels.
+- `CancelledError` on main does not reopen the need row to `pending`.
+
+Tracked hardening (not yet on main — treat as **draft** until merge):
+[#468](https://github.com/kajmund/socialism/pull/468) (branch
+`fix/research-need-reclaim-duplicate`). Symbol map on that branch:
+
+| Symbol | File | Role after #468 |
+| --- | --- | --- |
+| `reopen_running_need_executions` | `services/execution/service.py` | After a successful attempt lease reclaim: `running → pending`, clears `started_at` |
+| `claim_need_execution_running` | same | Returns `(row, claimed)`; may re-claim a stale `running` row when `started_at` is null or older than `research_claim_lease_seconds` |
+| `execute_one_need` | `services/research/execution.py` | Returns early when `claimed` is false (no second provider call) |
+| `_claim_executions` + cancel | `services/research_worker.py` | Starting a reclaimed attempt cancels any prior in-process executor for that attempt id |
+| `CancelledError` path | `execution.py` / worker | Reopens the need row to `pending` before re-raise |
+
+`CancelledError` and lease-lost fencing leave that work recoverable. Actual
+engine or pre-loop setup failures still fail-closed (`created`/`researching`
+→ `failed`, EvidenceSet failed, no freeze).
 
 Startup no longer marks in-flight research failed.
 

@@ -22,6 +22,15 @@ column question. That is verification of an existing cell, not a new way
 to fill empty cells. Locked cells stay locked. Do not write Jev
 confidence as similarity.
 
+**Concrete proposal (open, not on `main`):**
+[#469](https://github.com/kajmund/socialism/pull/469) implements this phase with
+a measured local Laya **C4** checkpoint instead of hosted Jev
+(`POST /tabular-reviews/{id}/laya-verification`, optional extra `laya`, nested
+`TABULAR_REVIEW_LAYA__*` settings). Full settings / reuse / caveats live on that
+PR as `docs/architecture/tabular-review-laya-verification.md`. Scannable preview
+plus today's SSR-only path:
+[`docs/guides/tabular-review.md`](../guides/tabular-review.md).
+
 ## Value extraction
 
 Price, notice period, renewal dates, and liability caps may be extracted
