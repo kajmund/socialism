@@ -31,11 +31,17 @@ Varje rad är ett avtal. Varje kolumn är en kategori (till exempel uppsägnings
 ## Läsa tabellen
 
 - **Träff** visar klausulen och similarity.
-- **Ingen träff** betyder att ingen kandidat nådde gränsen. Det betyder inte att klausulen saknas i avtalet.
-- **Osäker** visas när två kandidater ligger för nära varandra.
+- **Ingen träff** betyder att tabellen inte kunde välja en klausul. Det betyder inte automatiskt att kategorin saknas i avtalet. Under statusraden kan en förklaring visas:
+  - **Låg likhet** — bästa kandidaten nådde inte scoregränsen.
+  - **Inga aktiva ankare** — kolumnens klausulankarset saknar publicerade ankare för etiketten.
+  - **Inga kandidater** — inga textenheter hittades att jämföra mot.
+  - **Osäker marginal** — två kandidater låg för nära varandra; systemet avstår från val.
+- **Osäker** (egen status) visas när likheten är tvetydig på annat sätt än marginalfallet ovan.
 - **Negativ träff** används för kolumner som letar efter motexempel.
 
-Klicka på en cell för **Review Mode**: resultatet till vänster och dokumentet till höger. Finns ingen exakt markering öppnas sidan eller klausulhänvisningen som finns i källan.
+Klicka på kolumnrubriken eller **Avtal** för att sortera. Samma klick växlar stigande och fallande ordning.
+
+Klicka på en cell för **Review Mode**: resultatet till vänster och dokumentet till höger. Finns ingen exakt markering öppnas sidan eller klausulhänvisningen som finns i källan. Finns flera kandidater med hög likhet öppnar du **Fler kandidater** för att jämföra dem.
 
 ## Granska en cell
 
