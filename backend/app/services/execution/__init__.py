@@ -49,6 +49,8 @@ from app.services.execution.service import (
     claim_attempt_running,
     claim_freeze_evidence_set,
     claim_need_execution_running,
+    reopen_need_execution_to_pending,
+    reopen_running_need_executions,
     clone_attempt,
     complete_attempt,
     complete_need_execution,

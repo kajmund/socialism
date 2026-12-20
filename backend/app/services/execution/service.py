@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import hashlib
 from copy import deepcopy
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.config import settings
 from app.database.models import (
     DomainResearchResultRecord,
     EvidencePassage,
@@ -623,21 +624,62 @@ async def seed_need_executions(
 
 async def claim_need_execution_running(
     session: AsyncSession, execution_id: str
-) -> ResearchNeedExecution:
-    """Compare-and-set pending → running. Terminal rows are returned unchanged."""
+) -> tuple[ResearchNeedExecution, bool]:
+    """Compare-and-set pending (or stale running) → running. Terminal rows are unchanged."""
     now = utc_now()
+    stale_before = now - timedelta(seconds=settings.research_claim_lease_seconds)
     result = await session.execute(
         update(ResearchNeedExecution)
         .where(
             ResearchNeedExecution.id == execution_id,
-            ResearchNeedExecution.status == "pending",
+            or_(
+                ResearchNeedExecution.status == "pending",
+                and_(
+                    ResearchNeedExecution.status == "running",
+                    or_(
+                        ResearchNeedExecution.started_at.is_(None),
+                        ResearchNeedExecution.started_at <= stale_before,
+                    ),
+                ),
+            ),
         )
         .values(status="running", started_at=now)
     )
     row = await get_need_execution(session, execution_id)
-    if result.rowcount == 1:
+    claimed = result.rowcount == 1
+    if claimed:
         await session.refresh(row)
-    return row
+    return row, claimed
+
+
+async def reopen_need_execution_to_pending(
+    session: AsyncSession, execution_id: str
+) -> bool:
+    """Release a running need row so another worker can claim it."""
+    result = await session.execute(
+        update(ResearchNeedExecution)
+        .where(
+            ResearchNeedExecution.id == execution_id,
+            ResearchNeedExecution.status == "running",
+        )
+        .values(status="pending", started_at=None)
+    )
+    return result.rowcount == 1
+
+
+async def reopen_running_need_executions(
+    session: AsyncSession, attempt_id: str
+) -> int:
+    """Return in-flight need rows to pending after an attempt lease reclaim."""
+    result = await session.execute(
+        update(ResearchNeedExecution)
+        .where(
+            ResearchNeedExecution.attempt_id == attempt_id,
+            ResearchNeedExecution.status == "running",
+        )
+        .values(status="pending", started_at=None)
+    )
+    return result.rowcount
 
 
 async def complete_need_execution(

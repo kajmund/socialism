@@ -25,6 +25,7 @@ from app.database.models import (
 from app.database.sqlite import async_engine_kwargs, register_sqlite_pragmas
 from app.services.execution import (
     claim_attempt_researching,
+    claim_need_execution_running,
     create_attempt,
     create_evidence_set,
     create_run,
@@ -209,6 +210,33 @@ async def test_expired_lease_can_be_reclaimed(worker_db):
     assert claimed is not None
     assert claimed.worker_id == "live-worker"
     assert claimed.lease_token != first.lease_token
+
+
+@pytest.mark.asyncio
+async def test_fresh_running_need_is_not_double_claimed(worker_db):
+    session, factory = worker_db
+    _kund, _run, attempt = await _attempt(session, "need-co")
+    await seed_need_executions(session, attempt_id=attempt.id, need_ids=["research_1"])
+    executions = await list_need_executions(session, attempt.id)
+    row = executions[0]
+    row.status = "running"
+    row.started_at = utc_now()
+    await session.commit()
+
+    async with factory() as other:
+        _row, claimed = await claim_need_execution_running(other, row.id)
+        await other.commit()
+    assert claimed is False
+    assert _row.status == "running"
+
+    stale = utc_now() - timedelta(seconds=settings.research_claim_lease_seconds + 5)
+    row.started_at = stale
+    await session.commit()
+    async with factory() as other:
+        reclaimed, claimed = await claim_need_execution_running(other, row.id)
+        await other.commit()
+    assert claimed is True
+    assert reclaimed.status == "running"
 
 
 @pytest.mark.asyncio
@@ -558,12 +586,12 @@ async def test_lease_loss_fences_old_worker_after_second_claimant(
         calls = 0
 
         async def research(self, need: ResearchNeed, context: ResearchContext):
-            self.calls += 1
             nonlocal first_retrieve
             if first_retrieve:
                 first_retrieve = False
                 entered.set()
                 await gate.wait()
+            self.calls += 1
             return [
                 research_evidence(
                     research_need_id=need.id,
@@ -587,12 +615,16 @@ async def test_lease_loss_fences_old_worker_after_second_claimant(
             research_context={},
             research_plan=research_plan_to_snapshot(plan),
         )
-        first = asyncio.create_task(run_research_claim(attempt.id))
+        first = asyncio.create_task(
+            run_research_claim(attempt.id), name=f"research:{attempt.id}"
+        )
         await asyncio.wait_for(entered.wait(), timeout=2)
         await _expire_until_claimable(factory, attempt.id)
-        second = asyncio.create_task(run_research_claim(attempt.id))
+        second = asyncio.create_task(
+            run_research_claim(attempt.id), name=f"research:{attempt.id}"
+        )
         await asyncio.wait_for(second, timeout=5)
-        await asyncio.wait_for(first, timeout=5)
+        await asyncio.gather(first, return_exceptions=True)
         async with factory() as check:
             done = await get_attempt(check, attempt.id)
             items = (
@@ -602,7 +634,7 @@ async def test_lease_loss_fences_old_worker_after_second_claimant(
         assert done.status == "ready"
         assert items == 1
         assert claimable == []
-        assert source.calls >= 1
+        assert source.calls == 1
     finally:
         gate.set()
         await wait_research_workers()
@@ -799,12 +831,16 @@ async def test_lease_loss_does_not_emit_research_failed(worker_db, fast_lease_he
             research_context={},
             research_plan=research_plan_to_snapshot(plan),
         )
-        first = asyncio.create_task(run_research_claim(attempt.id))
+        first = asyncio.create_task(
+            run_research_claim(attempt.id), name=f"research:{attempt.id}"
+        )
         await asyncio.wait_for(entered.wait(), timeout=2)
         await _expire_until_claimable(factory, attempt.id)
-        second = asyncio.create_task(run_research_claim(attempt.id))
+        second = asyncio.create_task(
+            run_research_claim(attempt.id), name=f"research:{attempt.id}"
+        )
         await asyncio.wait_for(second, timeout=5)
-        await asyncio.wait_for(first, timeout=5)
+        await asyncio.gather(first, return_exceptions=True)
         async with factory() as check:
             events = await list_research_progress_events(check, attempt.id)
             done = await get_attempt(check, attempt.id)
