@@ -74,6 +74,7 @@ Guider för dig som använder Socialism i webbläsaren. Teknisk setup och arkite
 * [Visa expertminnen](visa-expertminnen.md) — Se, redigera och ta bort vad experterna har sparat i långtidsminnet
 * [Välja LLM-modell](valja-llm-modell.md) — Skapa LLM-konfigurationer, sätt default och välj default, fast eller Auto per prompt
 * [Följa bakgrundsjobb](folja-bakgrundsjobb.md) — Status för generering, simulering, sourcing, rättsunderlag och rapporter
+* [Följa Word-granskning i bakgrundsjobb](folja-word-granskning-i-bakgrundsjobb.md) — Status för expertgranskning startad i Word-tillägget
 * [Följa research i realtid](folja-research-i-realtid.md) — Frågor, källor och bedömningar i research innan expertgranskning och panel
 
 # Due Diligence (bolag)
@@ -98,6 +99,7 @@ Guider för dig som använder Socialism i webbläsaren. Teknisk setup och arkite
 
 # Expertgranskning
 
+* [Välja och ladda upp underlag i modulerna](valja-underlag-i-modulerna.md) — Mappar, uppladdning, förhandsvisning och rapporter i dialogen Välj underlag
 * [Använda expertgranskning](anvanda-expertgranskning.md) — Ladda upp eller klistra in text, ange granskningsavsikt, välj panel och kör en granskning
 * [Förstå och annotera underlag](forsta-och-annotera-underlag.md) — Lägg till egna fakta, frågor, bokmärken och anteckningar i dokumentet
 * [Använda expertgranskning i bolagsytan](anvanda-expertgranskning-i-bolagsytan.md) — Samma funktion under Bolag-menyn för DD-only-konton
@@ -110,6 +112,7 @@ Guider för dig som använder Socialism i webbläsaren. Teknisk setup och arkite
 
 # Tabular Review
 
+* [Förbereda avtal för Tabular Review](forbereda-avtal-for-tabular-review.md) — Ladda upp och indexera avtal så de kan väljas i Dokumenturval
 * [Använda Tabular Review](tabular-review.md) — Lista reviews, fyll tabellen, filtrera och granska klausuler i originalet
 
 # Rapporter
