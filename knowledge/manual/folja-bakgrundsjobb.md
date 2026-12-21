@@ -27,6 +27,7 @@ Du kan också nå jobbsidan från notifieringar som dyker upp när ett jobb slut
 
 ## Relaterade guider
 
+- [Följa Word-granskning i bakgrundsjobb](folja-word-granskning-i-bakgrundsjobb.md)
 - [Starta en simulering](starta-simulering.md)
 - [Bygga en population](bygga-population.md)
 - [Beställa en rapport](bestalla-rapport.md)

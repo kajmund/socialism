@@ -1,5 +1,9 @@
 # Manual update log
 
+## 2026-12-21
+
+* **Bakgrundsjobb**: Ny guide för att följa **Word-granskning** (expertgranskning startad i Word-tillägget) på jobbsidan.
+
 ## 2026-12-07
 
 * **Simuleringsresultat**: Guiden beskriver dagmarkörer i flödet (händelser, opinionsmätning, intervju per dag) och val av agent när ett förnamn i texten kan höra till flera personer.
