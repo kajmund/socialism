@@ -39,7 +39,10 @@ from app.database.workspaces import WorkspaceChatMessage
 from app.services.document_knowledge import DOCUMENT_ITEM_VECTOR_PREFIX, DOCUMENT_INGEST_JOB_KIND
 from app.services.knowledge.vector_store import KnowledgeVectorStoreError
 from app.services.object_storage import KIND_UNDERLAG, ObjectStorageError, delete_object
+from app.services.document_qa.access import Viewer
+from app.services.document_qa.owner_qa_lifecycle import purge_document as purge_tenant_document
 from app.services.overgraph.owner_graph import apply_batch
+from app.services.overgraph.owner_registry import tenant_owner_client
 from app.services.overgraph.owner_runtime import get_owner_runtime
 from app.services.overgraph.labels import (
     CLAIM,
@@ -416,9 +419,39 @@ async def _delete_scope_nodes(label: str, customer_id: int) -> None:
         )
 
 
+async def _purge_tenant_owner_documents(
+    customer_id: int, document_ids: list[str],
+) -> None:
+    """Remove tenant-catalog document graphs when a per-customer Owner is configured."""
+    if not document_ids:
+        return
+    try:
+        client = tenant_owner_client(customer_id)
+    except OwnerUnavailable:
+        return
+    viewer = Viewer(
+        customer_id=customer_id,
+        workspace_id="kund-document-purge",
+        readable_document_ids=frozenset(document_ids),
+        readable_version_ids=frozenset(),
+    )
+    for document_id in document_ids:
+        await purge_tenant_document(client, viewer, document_id)
+
+
 
 
 async def _delete_customer_rows(session: AsyncSession, customer_id: int) -> None:
+    canonical_ids = list(
+        (
+            await session.scalars(
+                select(CanonicalDocumentRecord.id).where(
+                    CanonicalDocumentRecord.customer_id == customer_id
+                )
+            )
+        ).all()
+    )
+    await _purge_tenant_owner_documents(customer_id, canonical_ids)
     await _delete_graph_v2(session, customer_id)
     await _delete_claims(session, customer_id)
     await _delete_other_knowledge(session, customer_id)
