@@ -14,6 +14,7 @@ from app.services.overgraph.browse import (
 )
 from app.services.overgraph.catalogs import Catalog, get_runtime
 from app.services.overgraph.owner import OwnerProtocolError, OwnerUnavailable
+from app.services.overgraph.owner_registry import memory_owner_client
 from app.services.overgraph.owner_runtime import get_owner_runtime
 
 CatalogName = Literal["knowledge", "memory"]
@@ -57,7 +58,26 @@ def _catalog(kind: CatalogName) -> Catalog:
         raise HTTPException(status_code=503, detail="overgraph_unavailable")
     if kind == "knowledge":
         return runtime.knowledge
+    if runtime.memory is None:
+        raise HTTPException(status_code=503, detail="overgraph_unavailable")
     return runtime.memory
+
+
+def _memory_owner_client():
+    try:
+        return memory_owner_client()
+    except OwnerUnavailable:
+        return None
+
+
+def _owner_catalog_summary(*, kind: CatalogName, client) -> dict:
+    return {
+        "kind": kind,
+        "access": "owner",
+        "catalog_id": client.catalog_id,
+        "node_labels": [],
+        "edge_labels": [],
+    }
 
 
 @router.get("")
@@ -67,14 +87,12 @@ async def overgraph_catalogs() -> dict:
         raise HTTPException(status_code=503, detail="overgraph_unavailable")
     owner = get_owner_runtime().client
     if owner is not None:
-        knowledge = {
-            "kind": "knowledge",
-            "access": "owner",
-            "catalog_id": owner.catalog_id,
-            "node_labels": [],
-            "edge_labels": [],
-        }
-        memory = await asyncio.to_thread(catalog_summary, runtime.memory)
+        knowledge = _owner_catalog_summary(kind="knowledge", client=owner)
+        mem_owner = _memory_owner_client()
+        if mem_owner is not None:
+            memory = _owner_catalog_summary(kind="memory", client=mem_owner)
+        else:
+            memory = await asyncio.to_thread(catalog_summary, _catalog("memory"))
         return {"catalogs": [knowledge, memory]}
     knowledge, memory = await asyncio.gather(
         asyncio.to_thread(catalog_summary, runtime.knowledge),
@@ -108,6 +126,28 @@ async def overgraph_query(kind: CatalogName, body: OwnerQuery) -> dict:
             "access": "owner",
         }
     if kind == "memory":
+        mem_owner = _memory_owner_client()
+        if mem_owner is not None:
+            if len(body.props) > 8:
+                raise HTTPException(status_code=400, detail="too_many_props")
+            try:
+                page = await mem_owner.query_nodes(
+                    body.label, props=body.props, include_vectors=body.include_vectors,
+                    limit=body.limit, after=body.after,
+                )
+            except OwnerUnavailable as exc:
+                raise HTTPException(status_code=503, detail="overgraph_owner_unavailable") from exc
+            except OwnerProtocolError as exc:
+                raise HTTPException(status_code=502, detail=f"overgraph_owner_read_failed: {exc}") from exc
+            return {
+                "nodes": [
+                    _owner_node(row, include_vectors=body.include_vectors)
+                    for row in page["nodes"]
+                ],
+                "next_cursor": page["next_cursor"],
+                "read_revision": page.get("read_revision"),
+                "access": "owner",
+            }
         rows = await asyncio.to_thread(
             list_nodes, _catalog("memory"), label=body.label, query="", limit=body.limit,
             after=body.after,
@@ -140,6 +180,23 @@ async def overgraph_nodes(
             "read_revision": page.get("read_revision"),
             "access": "owner",
         }
+    if kind == "memory":
+        mem_owner = _memory_owner_client()
+        if mem_owner is not None:
+            if q.strip():
+                raise HTTPException(status_code=400, detail="query_not_supported_owner_mode")
+            try:
+                page = await mem_owner.query_nodes(label, limit=limit, after=after)
+            except OwnerUnavailable as exc:
+                raise HTTPException(status_code=503, detail="overgraph_owner_unavailable") from exc
+            except OwnerProtocolError as exc:
+                raise HTTPException(status_code=502, detail=f"overgraph_owner_read_failed: {exc}") from exc
+            return {
+                "nodes": [_owner_node(row, include_vectors=False) for row in page["nodes"]],
+                "next_cursor": page["next_cursor"],
+                "read_revision": page.get("read_revision"),
+                "access": "owner",
+            }
     return await asyncio.to_thread(
         list_nodes, _catalog(kind), label=label, query=q, limit=limit, after=after,
     )
@@ -160,6 +217,21 @@ async def overgraph_node(kind: CatalogName, node_id: int) -> dict:
             "edges": row.get("edges") or [],
             "access": "owner",
         }
+    if kind == "memory":
+        mem_owner = _memory_owner_client()
+        if mem_owner is not None:
+            try:
+                row = await mem_owner.node(node_id)
+            except OwnerUnavailable as exc:
+                raise HTTPException(status_code=503, detail="overgraph_owner_unavailable") from exc
+            except OwnerProtocolError as exc:
+                raise HTTPException(status_code=502, detail=f"overgraph_owner_read_failed: {exc}") from exc
+            if row is None:
+                raise HTTPException(status_code=404, detail="overgraph_node_not_found")
+            return _owner_node(row, include_vectors=True) | {
+                "edges": row.get("edges") or [],
+                "access": "owner",
+            }
     detail = await asyncio.to_thread(node_detail, _catalog(kind), node_id)
     if detail is None:
         raise HTTPException(status_code=404, detail="overgraph_node_not_found")
