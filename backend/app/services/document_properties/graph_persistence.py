@@ -29,7 +29,9 @@ from app.services.overgraph.claims import (
     upsert_claim,
     upsert_verification_observation,
 )
+from app.services.overgraph.labels import DOCUMENT_PROPERTY, SUPPORTS, VERIFICATION_OBSERVATION
 from app.services.overgraph.model import GraphRecord
+from app.services.overgraph.owner import OwnerClient
 
 
 def _scope(customer_id: int) -> KnowledgeTenantScope:
@@ -187,12 +189,83 @@ async def lookup_document_properties(
     return await asyncio.to_thread(_lookup)
 
 
+async def lookup_document_properties_via_owner(
+    client: OwnerClient,
+    *,
+    customer_id: int,
+    class_id: str,
+    value: object | None = None,
+    include_candidates: bool = True,
+    page: LookupPagination = LookupPagination(),
+) -> PropertyLookup:
+    """Owner-backed lookup when the knowledge catalog is not open in-process."""
+    scope = _scope(customer_id)
+    props: dict[str, object] = {
+        "scope_key": scope.scope_key,
+        "class_id": class_id,
+    }
+    if value is not None:
+        props["value"] = value
+    supported_page = await client.query_nodes(
+        DOCUMENT_PROPERTY,
+        props=props,
+        limit=page.limit,
+        after=page.supported_after,
+    )
+    supported_items: list[DocumentPropertyHit] = []
+    for row in supported_page["nodes"]:
+        node_id = row.get("id")
+        units: tuple[str, ...] = ()
+        if node_id is not None:
+            neighbors = await client.neighbors(
+                int(node_id), direction="incoming", labels=[SUPPORTS], limit=200,
+            )
+            units = tuple(str(item["key"]) for item in neighbors)
+        supported_items.append(_hit_from_props(dict(row.get("props") or {}), status="supported", units=units))
+
+    candidates = PropertyLookupPage(items=[], after=None)
+    if include_candidates:
+        cand_page = await client.query_nodes(
+            VERIFICATION_OBSERVATION,
+            props={
+                "scope_key": scope.scope_key,
+                "class_id": class_id,
+                "kind": CANDIDATE_KIND,
+            },
+            limit=page.limit,
+            after=page.candidate_after,
+        )
+        candidates = PropertyLookupPage(
+            items=[
+                _hit_from_props(
+                    dict(row.get("props") or {}),
+                    status="candidate",
+                    units=_json_units((row.get("props") or {}).get("source_unit_keys_json")),
+                )
+                for row in cand_page["nodes"]
+            ],
+            after=cand_page.get("next_cursor"),
+        )
+    return PropertyLookup(
+        supported=PropertyLookupPage(
+            items=supported_items,
+            after=supported_page.get("next_cursor"),
+        ),
+        candidates=candidates,
+    )
+
+
 def _hit(catalog: Catalog, row: GraphRecord, *, status: str) -> DocumentPropertyHit:
     if status == "supported" and row.engine_id is not None:
         units = supporting_text_unit_ids(catalog, row.engine_id)
     else:
         units = _json_units(row.props.get("source_unit_keys_json"))
-    props = row.props
+    return _hit_from_props(row.props, status=status, units=units)
+
+
+def _hit_from_props(
+    props: dict[str, object], *, status: str, units: tuple[str, ...],
+) -> DocumentPropertyHit:
     return DocumentPropertyHit(
         document_id=str(props.get("document_id", "")),
         class_id=str(props.get("class_id", "")),

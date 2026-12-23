@@ -75,6 +75,33 @@ async def test_lookup_endpoint_value_filter_and_include_candidates_false(client,
     assert body["candidates"]["items"] == []
 
 
+async def test_lookup_endpoint_uses_owner_when_knowledge_catalog_closed(
+    client, research_overgraph,
+):
+    """Owner-mode backends keep knowledge out-of-process; lookup must not crash."""
+    from app.services.overgraph.catalogs import get_runtime, set_owner_mode
+
+    catalog = research_overgraph
+    await persist_supported_property(
+        catalog, _property("doc-a", "ver-a"), _verification(), customer_id=1,
+    )
+    runtime = get_runtime()
+    assert runtime is not None
+    set_owner_mode(True)
+    previous_knowledge = runtime.knowledge
+    runtime.knowledge = None
+    try:
+        response = await client.get(
+            "/document-properties/lookup",
+            params={"customer_id": 1, "class_id": "confidentiality_obligation"},
+        )
+        assert response.status_code == 200
+        assert [h["document_id"] for h in response.json()["supported"]["items"]] == ["doc-a"]
+    finally:
+        set_owner_mode(False)
+        runtime.knowledge = previous_knowledge
+
+
 async def test_lookup_endpoint_paginates_supported_keyset(client, research_overgraph):
     catalog = research_overgraph
     for i in range(3):

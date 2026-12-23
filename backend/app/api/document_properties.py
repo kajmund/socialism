@@ -13,9 +13,11 @@ from app.auth.dependencies import require_admin
 from app.services.document_properties.graph_persistence import (
     LookupPagination,
     lookup_document_properties,
+    lookup_document_properties_via_owner,
 )
 from app.services.document_properties.model import DocumentPropertyHit
 from app.services.overgraph.catalogs import get_runtime
+from app.services.overgraph.owner_runtime import get_owner_runtime
 
 router = APIRouter(
     prefix="/document-properties",
@@ -64,18 +66,33 @@ async def document_properties_lookup(
     runtime = get_runtime()
     if runtime is None:
         raise HTTPException(status_code=503, detail="overgraph_unavailable")
-    page = await lookup_document_properties(
-        runtime.knowledge,
-        customer_id=customer_id,
-        class_id=class_id,
-        value=_parse_value(value),
-        include_candidates=include_candidates,
-        page=LookupPagination(
-            limit=limit,
-            supported_after=supported_after,
-            candidate_after=candidate_after,
-        ),
+    pagination = LookupPagination(
+        limit=limit,
+        supported_after=supported_after,
+        candidate_after=candidate_after,
     )
+    parsed_value = _parse_value(value)
+    if runtime.knowledge is None:
+        owner = get_owner_runtime().client
+        if owner is None:
+            raise HTTPException(status_code=503, detail="overgraph_owner_unavailable")
+        page = await lookup_document_properties_via_owner(
+            owner,
+            customer_id=customer_id,
+            class_id=class_id,
+            value=parsed_value,
+            include_candidates=include_candidates,
+            page=pagination,
+        )
+    else:
+        page = await lookup_document_properties(
+            runtime.knowledge,
+            customer_id=customer_id,
+            class_id=class_id,
+            value=parsed_value,
+            include_candidates=include_candidates,
+            page=pagination,
+        )
     return {
         "supported": _page(page.supported.items, page.supported.after),
         "candidates": _page(page.candidates.items, page.candidates.after),
