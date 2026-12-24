@@ -58,6 +58,11 @@ SQL-avveckling ännu; återställning/konsistens testas enligt §6 innan dess):
   [`backend/app/api/document_properties.py`](../backend/app/api/document_properties.py)
   + `graph_persistence.lookup_document_properties` (paginerad `PropertyLookup`). Tester:
   [`backend/tests/test_document_properties_api.py`](../backend/tests/test_document_properties_api.py).
+  **Owner-mode gap (2026-12):** endpointen skickar fortfarande `runtime.knowledge`
+  (lokalt katalogobjekt). När Knowledge Owner är konfigurerad är katalogen `None`
+  i API-processen — se
+  [overgraph-owner-mode.md](guides/overgraph-owner-mode.md) och öppen fix
+  [#473](https://github.com/kajmund/socialism/pull/473).
 - **Steg 5** — konsistens/staleness: inkrementell `reconcile` (läser TextUnits med
   `updated_at > watermark` direkt från OverGraph, idempotent delete-then-add),
   watermark-persistens (`watermark.json`) och `pending_updates`-stalenessdetektering:

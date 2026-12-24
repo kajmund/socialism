@@ -16,16 +16,23 @@ graph domain.
 
 In owner mode the backend:
 
-- opens **only the memory catalog** locally; `require_knowledge()` raises
-  `OwnerReadRequiredError`, mapped to HTTP 503
+- does **not** open the shared knowledge catalog locally; `require_knowledge()`
+  raises `OwnerReadRequiredError`, mapped to HTTP 503
   `knowledge_requires_owner_read`;
-- does not start the retrieval-index or graph-writeback loops (their read
-  migration is Phase B/C);
+- opens the **memory** catalog locally only when
+  `OVERGRAPH_MEMORY_OWNER_SOCKET` is unset; with the socket set, memory stays
+  Owner-owned and `runtime.memory` is `None` (see
+  [overgraph-owner-mode.md](../guides/overgraph-owner-mode.md));
+- does not start the retrieval-index or graph-writeback loops that still need
+  a local knowledge catalog (their read migration is Phase B/C);
 - reads knowledge through the owner facade / admin read API;
 - keeps `write_paths_ready` false.
 
 Backends in non-owner mode (tests, offline tools without an owner socket) keep
 the previous local runtime.
+
+Developer operational gaps (inventory lookup, tenant purge, memory admin API):
+[overgraph-owner-mode.md](../guides/overgraph-owner-mode.md).
 
 ## Read protocol (existing owner socket, bounded operations)
 
@@ -47,11 +54,13 @@ restart; it lets a client that paginates detect that the catalog changed between
 pages and retry. The server records read ops, objects, bytes and latency in
 owner metrics; health exposes them.
 
-The admin API (`/overgraph/...`) uses the owner in owner mode:
-`POST /overgraph/knowledge/query` (bounded, typed body), `GET nodes`,
-`GET node/{id}`. The memory catalog keeps the local path until Phase D. `?q=`
-text scanning is not supported in owner mode and returns 400 rather than a
-silent fallback.
+The admin API (`/overgraph/...`) uses the owner in owner mode for
+**knowledge**: `POST /overgraph/knowledge/query` (bounded, typed body),
+`GET nodes`, `GET node/{id}`. On `main`, memory admin routes still assume a
+local `runtime.memory` catalog — that 500s when the Memory Owner socket is
+configured ([#472](https://github.com/kajmund/socialism/pull/472) routes
+memory list/query/node through `memory_owner_client()`). `?q=` text scanning
+is not supported in owner mode and returns 400 rather than a silent fallback.
 
 ## First vertical integration (verified)
 
@@ -90,11 +99,11 @@ read path, so both this test and the two-backend harness fail on it.
 | Tantivy index build/reconcile | snapshot/index build | **not migrated**; owner mode skips catalog reconciliation (startup may still open an existing on-disk index after #465) |
 | clause SSR queue/match/classifications/anchor reads | authoritative | **not migrated**; write paths already owner |
 | Tabular Review snapshots/search | bounded retrieval | **not migrated** |
-| document navigation / document properties | authoritative | **not migrated** |
-| document QA catalog apply/outbox | read-after-write | **not migrated** |
-| legal claims/evidence reads | authoritative | **not migrated** |
-| memory / mem0 | authoritative | **not migrated**; still local memory catalog |
-| tenant catalog routing (`document_qa/tenants.py`) | separate catalogs | **not migrated**; Phase D |
+| document navigation / document properties | authoritative | **partial**: writes/pipeline exist; `GET /document-properties/lookup` still uses local `runtime.knowledge` on `main` (crashes when closed); [#473](https://github.com/kajmund/socialism/pull/473) adds Owner `query_nodes`/`neighbors` lookup |
+| document QA catalog apply/outbox | read-after-write | **migrated** for request paths via tenant Owner (see catalog-owner-routing); kund purge of tenant Owner graphs still missing on `main` ([#472](https://github.com/kajmund/socialism/pull/472)) |
+| legal claims/evidence reads | authoritative | **migrated** via `owner_legal` on production paths |
+| memory / mem0 | authoritative | **migrated** for expert memory when `OVERGRAPH_MEMORY_OWNER_SOCKET` is set (`OwnerExpertMemory`); admin `/overgraph` memory browse still local-catalog on `main` ([#472](https://github.com/kajmund/socialism/pull/472)) |
+| tenant catalog routing (`document_qa/tenants.py`) | separate catalogs | **migrated** for request paths via `tenant_owner_client`; direct `TenantCatalogs` remains for offline scripts only |
 
 Owner mode fails closed for the unmigrated paths; it never returns stale local
 data.

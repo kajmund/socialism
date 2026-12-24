@@ -146,3 +146,15 @@ store and the resulting diff is published in one Owner batch. Without the
 route, the legacy mem0/direct memory adapter remains. The backend does not open
 the memory catalog at all when the route is configured. Runtime guard blocks direct knowledge writes in
 owner mode. `write_paths_ready` remains false.
+
+### Operational gaps still open (developer runbook)
+
+Verified on `main` @ `3ce0de06` (2026-12-24). Full symptoms and codepaths:
+[overgraph-owner-mode.md](../guides/overgraph-owner-mode.md).
+
+| Gap | `main` behavior | Open fix |
+| --- | --- | --- |
+| Document-property inventory | `GET /document-properties/lookup` uses local `runtime.knowledge` | [#473](https://github.com/kajmund/socialism/pull/473) |
+| Kund document purge | SQL + shared Owner only; tenant Owner graphs can remain | [#472](https://github.com/kajmund/socialism/pull/472) |
+| Admin `/overgraph` memory | Assumes local `runtime.memory` even when Memory Owner is configured | [#472](https://github.com/kajmund/socialism/pull/472) |
+| Research Tantivy seeding | `require_current_index` → 503 in Owner mode | [#465](https://github.com/kajmund/socialism/pull/465) |

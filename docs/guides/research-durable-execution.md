@@ -5,7 +5,7 @@ worker that owns a database lease. `execute_attempt_research` remains the only
 entry point; its wave loop runs on SWE through
 `app/services/research/swe_bridge.py`. There is no fallback path.
 
-**Last verified against `main`:** `3ce0de06` (2026-12-20) — lease defaults
+**Last verified against `main`:** `3ce0de06` (2026-12-24) — lease defaults
 60s / 0.5s poll; need reclaim still pending→running only (#468 still draft).
 
 ## Claim / lease semantics

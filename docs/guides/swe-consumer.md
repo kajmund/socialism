@@ -6,7 +6,7 @@ no longer lives in this tree. This guide is the developer-facing map of pins,
 builds, ownership, and common pitfalls after PRs
 [#458](https://github.com/kajmund/socialism/pull/458)–[#460](https://github.com/kajmund/socialism/pull/460).
 
-**Last verified against `main`:** `3ce0de06` (2026-12-20) — pin still
+**Last verified against `main`:** `3ce0de06` (2026-12-24) — pin still
 `v0.1.0`; CI still refuses a local engine copy before `-m swe_runtime`.
 
 Historical extraction notes remain under

@@ -5,7 +5,7 @@ incomplete needs after a wave assessment returns `insufficient`. GLiNER2
 never marks a need RESOLVED by itself: proposals land as derived evidence;
 normal assessment decides their use. JEV still owns meaning decisions.
 
-**Last verified against `main`:** `3ce0de06` (2026-12-20) — dual gate still
+**Last verified against `main`:** `3ce0de06` (2026-12-24) — dual gate still
 env + `configuration_snapshot.gliner_span_proposer`; no `gliner2` uv extra.
 
 Product/experiment background:

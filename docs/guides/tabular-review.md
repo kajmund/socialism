@@ -4,7 +4,7 @@ Opt-in SSR contract table: one agreement per row, one clause category per
 column. Cells show the best **verbatim** TextUnit plus cosine similarity — no
 LLM fill, no Jev/SWE/research path, and no automatic SSR anchor promotion.
 
-**Last verified against `main`:** `3ce0de06` (2026-12-20) — threshold 0.35;
+**Last verified against `main`:** `3ce0de06` (2026-12-24) — threshold 0.35;
 approve never promotes SSR anchors; Laya C4 (#469) still out of tree.
 
 Operator how-to (Swedish UI):

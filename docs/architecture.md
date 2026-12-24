@@ -234,6 +234,7 @@ Fail fast on missing required config.
 - [swe-gym experiment runbook](guides/swe-gym.md)
 - [Tabular Review developer runbook](guides/tabular-review.md)
 - [GLiNER2 span proposer runbook](guides/gliner-span-proposer.md)
+- [OverGraph Owner mode runbook](guides/overgraph-owner-mode.md)
 - [TextUnit knowledge](guides/text-unit-knowledge.md)
 - [Durable research execution](guides/research-durable-execution.md)
 - [Runs: interviews, branches, quality](guides/runs-interviews-and-quality.md)
