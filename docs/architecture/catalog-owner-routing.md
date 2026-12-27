@@ -149,7 +149,8 @@ owner mode. `write_paths_ready` remains false.
 
 ### Operational gaps still open (developer runbook)
 
-Verified on `main` @ `3ce0de06` (2026-12-24). Full symptoms and codepaths:
+Verified on `main` @ `3ce0de06` (2026-12-27). Full symptoms, purge order,
+Owner lookup algorithm, and memory admin API contracts:
 [overgraph-owner-mode.md](../guides/overgraph-owner-mode.md).
 
 | Gap | `main` behavior | Open fix |

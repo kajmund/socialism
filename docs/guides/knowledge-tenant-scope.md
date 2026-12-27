@@ -94,6 +94,22 @@ These paths refuse to cross the tenant boundary:
 
 Promoting a customer object to shared, or merging two tenants because names match, raises `KnowledgeScopeError` / `KnowledgeRelationshipError`.
 
+## Owner catalogs vs SQL scope
+
+SQL scope prevents customer→shared leakage in relational tables and embeddings.
+OverGraph **Owner** catalogs are a separate lifecycle:
+
+- Shared knowledge Owner and per-customer tenant Owners are distinct sockets
+  (`OVERGRAPH_TENANT_OWNER_SOCKETS`).
+- On `main`, kund document purge clears SQL + **shared** Owner scope nodes but
+  does **not** call `tenant_owner_client` / `purge_document`. Tenant Find/Q&A
+  can still serve purged content until [#472](https://github.com/kajmund/socialism/pull/472)
+  lands.
+- Operational symptoms, purge order, and tests:
+  [overgraph-owner-mode.md](overgraph-owner-mode.md).
+
 ## Tests
 
 Negative isolation coverage lives in `backend/tests/test_knowledge_tenant_boundary.py`.
+Owner purge coverage (on the #472 branch):
+`backend/tests/test_kund_tenant_owner_purge.py`.

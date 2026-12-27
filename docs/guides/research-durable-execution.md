@@ -5,8 +5,12 @@ worker that owns a database lease. `execute_attempt_research` remains the only
 entry point; its wave loop runs on SWE through
 `app/services/research/swe_bridge.py`. There is no fallback path.
 
-**Last verified against `main`:** `3ce0de06` (2026-12-24) — lease defaults
-60s / 0.5s poll; need reclaim still pending→running only (#468 still draft).
+**Last verified against `main`:** `3ce0de06` (2026-12-27) — lease defaults
+60s / 0.5s poll / need timeout 900s; concurrency defaults
+`RESEARCH_SOURCE_CONCURRENCY=1`, `RESEARCH_DOCUMENT_CONCURRENCY=1`,
+`RESEARCH_WORKER_LOOP_ENABLED=true`. Need reclaim still
+pending→running only on main ([#468](https://github.com/kajmund/socialism/pull/468)
+is open **draft**).
 
 ## Claim / lease semantics
 
@@ -133,17 +137,17 @@ Practical implication for operators/developers:
   worker observes lease-lost and cancels.
 - `CancelledError` on main does not reopen the need row to `pending`.
 
-Tracked hardening (not yet on main — treat as **draft** until merge):
+Tracked hardening (open **draft**, not on main):
 [#468](https://github.com/kajmund/socialism/pull/468) (branch
-`fix/research-need-reclaim-duplicate`). Symbol map on that branch:
+`fix/research-need-reclaim-duplicate`). Verified symbol map on that tip:
 
 | Symbol | File | Role after #468 |
 | --- | --- | --- |
-| `reopen_running_need_executions` | `services/execution/service.py` | After a successful attempt lease reclaim: `running → pending`, clears `started_at` |
-| `claim_need_execution_running` | same | Returns `(row, claimed)`; may re-claim a stale `running` row when `started_at` is null or older than `research_claim_lease_seconds` |
-| `execute_one_need` | `services/research/execution.py` | Returns early when `claimed` is false (no second provider call) |
-| `_claim_executions` + cancel | `services/research_worker.py` | Starting a reclaimed attempt cancels any prior in-process executor for that attempt id |
-| `CancelledError` path | `execution.py` / worker | Reopens the need row to `pending` before re-raise |
+| `reopen_running_need_executions` | `services/execution/service.py` | Called in `run_research_claim` immediately after a successful attempt lease CAS: every `running` row for the attempt → `pending`, clears `started_at` |
+| `reopen_need_execution_to_pending` | same | Single-row `running → pending` helper used on cancel paths |
+| `claim_need_execution_running` | same | Returns `(row, claimed)`; CAS matches `pending` **or** stale `running` (`started_at` null / older than `research_claim_lease_seconds`) |
+| `execute_one_need` | `services/research/execution.py` | Emits `need_running` only when `claimed`; returns early when `claimed` is false (no second provider call) |
+| `_claim_executions` + cancel | `services/research_worker.py` | Starting a reclaimed attempt cancels any prior in-process executor for that attempt id before taking the new lease |
 
 `CancelledError` and lease-lost fencing leave that work recoverable. Actual
 engine or pre-loop setup failures still fail-closed (`created`/`researching`

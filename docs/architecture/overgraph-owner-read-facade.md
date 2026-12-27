@@ -145,11 +145,18 @@ loop. Large result sets remain the client's explicit choice.
 1. Migrate the remaining retrieval reads: Tantivy RRF result search
    (`hybrid_fact_hits`/`find_completed_research`) and document_find. The core
    graph reuse/hybrid candidate path is migrated with exact ranking parity (see
-   the retrieval note).
+   the retrieval note). Open slice: [#465](https://github.com/kajmund/socialism/pull/465).
 2. Decide and implement Tantivy consistency (bounded paging vs bounded change
    feed) after measuring both.
-3. Migrate Phase C clause/Tabular reads and Phase D document QA/legal/memory.
+3. Finish Owner-mode operational gaps still open on `main`: document-property
+   inventory ([#473](https://github.com/kajmund/socialism/pull/473)), kund
+   tenant purge + memory admin `/overgraph`
+   ([#472](https://github.com/kajmund/socialism/pull/472)). Clause/Tabular
+   reads remain Phase C.
 4. Add a committed SQL-connection probe with the separate Phase D boundary work.
 5. The static opener guard is a first step; once all paths are migrated, remove
    the `document_qa/tenants.py` etc. exceptions.
 6. `write_paths_ready` stays false; tickets 45/46 stay blocked.
+
+Developer runbook for gaps 3: [overgraph-owner-mode.md](../guides/overgraph-owner-mode.md).
+(Verified against `main` @ `3ce0de06`, 2026-12-27.)
