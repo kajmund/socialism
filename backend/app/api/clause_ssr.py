@@ -14,7 +14,7 @@ from app.services.overgraph.catalogs import Catalog, get_runtime
 from app.services.overgraph.owner import OwnerUnavailable
 from app.services.overgraph.owner_runtime import get_owner_runtime
 
-from app.services.clause_ssr.anchors import list_anchors
+from app.services.clause_ssr.anchors import list_anchors, mark_stale_embeddings, promote_anchor
 from app.services.clause_ssr.repository import ClauseRepository
 from app.services.clause_ssr.classifications import (
     get_classification,
@@ -24,13 +24,14 @@ from app.services.clause_ssr.classifications import (
 )
 from app.services.clause_ssr.match import match_query
 from app.services.clause_ssr.queue import next_queue
+from app.services.clause_ssr.sessions import apply_decision, get_or_create_session, undo_last
 from app.services.clause_ssr import (
     owner_classifications,
     owner_match,
     owner_queue,
     owner_select,
 )
-from app.services.clause_ssr.select import list_anchor_sets
+from app.services.clause_ssr.select import build_anchor_set, list_anchor_sets
 from app.services.clause_ssr.serialize import (
     anchor_json,
     classification_json,
@@ -42,6 +43,7 @@ from app.services.clause_ssr.serialize import (
 )
 from app.services.clause_ssr.spec import catalog_embedding
 from app.services.clause_ssr.types import Anchor, AnchorSet, ClassificationLevel, DecisionAnswer, EmbeddingSpec, ReviewSession, Verification
+from app.services.clause_ssr.verifications import record_decision as record_decision_embedded
 
 router = APIRouter(
     prefix="/clause-ssr",
@@ -206,35 +208,52 @@ async def api_queue(
     scope = _scope(customer_id)
     owner = get_owner_runtime().client
     try:
-        repository = ClauseRepository(get_owner_runtime().require_client())
-        session_props = await repository.get_or_create_session(
-            scope=scope, reviewer_id=user.id,
-            classification_id=classification_id, document_id=document_id,
-        )
-        session = ReviewSession(
-            id=str(session_props.get("id") or ""), reviewer_id=user.id,
-            classification_id=classification_id,
-            document_id=str(session_props.get("document_id") or "") or None,
-            last_unit_id=str(session_props.get("last_unit_id") or "") or None,
-            last_verification_id=str(session_props.get("last_verification_id") or "") or None,
-            decided_yes=int(session_props.get("decided_yes") or 0),
-            decided_no=int(session_props.get("decided_no") or 0),
-            skipped=int(session_props.get("skipped") or 0),
-            unsure=int(session_props.get("unsure") or 0),
-            scope_key=scope.scope_key,
-        )
         if owner is not None:
+            repository = ClauseRepository(owner)
+            session_props = await repository.get_or_create_session(
+                scope=scope, reviewer_id=user.id,
+                classification_id=classification_id, document_id=document_id,
+            )
+            session = ReviewSession(
+                id=str(session_props.get("id") or ""), reviewer_id=user.id,
+                classification_id=classification_id,
+                document_id=str(session_props.get("document_id") or "") or None,
+                last_unit_id=str(session_props.get("last_unit_id") or "") or None,
+                last_verification_id=str(session_props.get("last_verification_id") or "") or None,
+                decided_yes=int(session_props.get("decided_yes") or 0),
+                decided_no=int(session_props.get("decided_no") or 0),
+                skipped=int(session_props.get("skipped") or 0),
+                unsure=int(session_props.get("unsure") or 0),
+                scope_key=scope.scope_key,
+            )
             page = await owner_queue.next_queue(
                 owner, scope=scope, classification_id=classification_id,
                 reviewer_id=user.id, document_id=document_id,
                 limit=limit, session=session,
             )
         else:
-            page = await asyncio.to_thread(
-                next_queue, _catalog(), scope=scope,
-                classification_id=classification_id, reviewer_id=user.id,
-                document_id=document_id, limit=limit, session=session,
-            )
+            catalog = _catalog()
+
+            def _load_queue() -> tuple[ReviewSession, object]:
+                session = get_or_create_session(
+                    catalog,
+                    scope=scope,
+                    reviewer_id=user.id,
+                    classification_id=classification_id,
+                    document_id=document_id,
+                )
+                page = next_queue(
+                    catalog,
+                    scope=scope,
+                    classification_id=classification_id,
+                    reviewer_id=user.id,
+                    document_id=document_id,
+                    limit=limit,
+                    session=session,
+                )
+                return session, page
+
+            _, page = await asyncio.to_thread(_load_queue)
     except OwnerUnavailable as exc:
         raise HTTPException(status_code=503, detail="overgraph_owner_unavailable") from exc
     except (PermissionError, KeyError, ValueError) as exc:
@@ -247,16 +266,48 @@ async def api_record_decision(
     body: DecisionWrite, user: UserAccount = Depends(require_admin),
 ) -> dict:
     scope = _scope(body.customer_id)
+    owner = get_owner_runtime().client
     try:
-        repository = ClauseRepository(get_owner_runtime().require_client())
-        result = await repository.record_decision(
-            scope=scope,
-            classification_id=body.classification_id,
-            unit_id=body.unit_id,
-            reviewer_id=user.id,
-            answer=body.answer,
-            document_id=body.document_id,
-        )
+        if owner is not None:
+            repository = ClauseRepository(owner)
+            result = await repository.record_decision(
+                scope=scope,
+                classification_id=body.classification_id,
+                unit_id=body.unit_id,
+                reviewer_id=user.id,
+                answer=body.answer,
+                document_id=body.document_id,
+            )
+        else:
+            catalog = _catalog()
+
+            def _record() -> tuple[Verification, ReviewSession]:
+                session = get_or_create_session(
+                    catalog,
+                    scope=scope,
+                    reviewer_id=user.id,
+                    classification_id=body.classification_id,
+                    document_id=body.document_id,
+                )
+                verification = record_decision_embedded(
+                    catalog,
+                    scope=scope,
+                    classification_id=body.classification_id,
+                    unit_id=body.unit_id,
+                    reviewer_id=user.id,
+                    answer=body.answer,
+                    source=body.source,
+                )
+                session = apply_decision(
+                    catalog, session, verification, scope=scope,
+                )
+                return verification, session
+
+            verification, session = await asyncio.to_thread(_record)
+            return {
+                "verification": verification_json(verification),
+                "session": session_json(session),
+            }
     except OwnerUnavailable as exc:
         raise HTTPException(status_code=503, detail="overgraph_owner_unavailable") from exc
     except (PermissionError, KeyError, ValueError) as exc:
@@ -294,58 +345,92 @@ async def api_undo(
     body: UndoWrite, user: UserAccount = Depends(require_admin),
 ) -> dict:
     scope = _scope(body.customer_id)
+    owner = get_owner_runtime().client
     try:
-        repository = ClauseRepository(get_owner_runtime().require_client())
-        session_props, unit_id = await repository.undo_last(
-            scope=scope, reviewer_id=user.id,
-            classification_id=body.classification_id, document_id=body.document_id,
-        )
+        if owner is not None:
+            repository = ClauseRepository(owner)
+            session_props, unit_id = await repository.undo_last(
+                scope=scope, reviewer_id=user.id,
+                classification_id=body.classification_id, document_id=body.document_id,
+            )
+            if session_props is None:
+                return {"session": None, "unit_id": None}
+            session = ReviewSession(
+                id=str(session_props.get("id") or ""), reviewer_id=user.id,
+                classification_id=body.classification_id,
+                document_id=str(session_props.get("document_id") or "") or None,
+                last_unit_id=None, last_verification_id=None,
+                decided_yes=int(session_props.get("decided_yes") or 0),
+                decided_no=int(session_props.get("decided_no") or 0),
+                skipped=int(session_props.get("skipped") or 0), unsure=int(session_props.get("unsure") or 0),
+                scope_key=scope.scope_key,
+            )
+            return {"session": session_json(session), "unit_id": unit_id}
+
+        catalog = _catalog()
+
+        def _undo() -> tuple[ReviewSession | None, str | None]:
+            session = get_or_create_session(
+                catalog,
+                scope=scope,
+                reviewer_id=user.id,
+                classification_id=body.classification_id,
+                document_id=body.document_id,
+            )
+            if session.last_verification_id is None:
+                return None, None
+            return undo_last(catalog, session, scope=scope)
+
+        session, unit_id = await asyncio.to_thread(_undo)
     except OwnerUnavailable as exc:
         raise HTTPException(status_code=503, detail="overgraph_owner_unavailable") from exc
     except (PermissionError, KeyError, ValueError) as exc:
         raise _http(exc) from exc
-    if session_props is None:
+    if session is None:
         return {"session": None, "unit_id": None}
-    session = ReviewSession(
-        id=str(session_props.get("id") or ""), reviewer_id=user.id,
-        classification_id=body.classification_id,
-        document_id=str(session_props.get("document_id") or "") or None,
-        last_unit_id=None, last_verification_id=None,
-        decided_yes=int(session_props.get("decided_yes") or 0),
-        decided_no=int(session_props.get("decided_no") or 0),
-        skipped=int(session_props.get("skipped") or 0), unsure=int(session_props.get("unsure") or 0),
-        scope_key=scope.scope_key,
-    )
     return {"session": session_json(session), "unit_id": unit_id}
 
 
 @router.post("/anchors/promote")
 async def api_promote(body: PromoteWrite) -> dict:
     scope = _scope(body.customer_id)
+    owner = get_owner_runtime().client
+    embedding = await _embedding()
     try:
-        repository = ClauseRepository(get_owner_runtime().require_client())
-        props = await repository.promote_anchor(
-            scope=scope, verification_id=body.verification_id,
-            embedding=await _embedding(),
+        if owner is not None:
+            repository = ClauseRepository(owner)
+            props = await repository.promote_anchor(
+                scope=scope, verification_id=body.verification_id,
+                embedding=embedding,
+            )
+            anchor = Anchor(
+                id=str(props.get("id") or ""), verification_id=str(props.get("verification_id") or ""),
+                source_unit_id=str(props.get("source_unit_id") or ""),
+                classification_id=str(props.get("classification_id") or ""),
+                category=str(props.get("category") or ""), polarity=str(props.get("polarity") or "positive"),
+                content_hash=str(props.get("content_hash") or ""), status=str(props.get("status") or "draft"),
+                embedding=EmbeddingSpec(
+                    model=str(props.get("embedding_model") or ""),
+                    revision=str(props.get("embedding_revision") or ""),
+                    dimension=int(props.get("embedding_dimension") or 0),
+                ),
+                vector=None, scope_key=str(props.get("scope_key") or ""),
+                provenance={"reviewer_id": str(props.get("reviewer_id") or ""), "question": str(props.get("question") or "")},
+            )
+            return anchor_json(anchor)
+
+        catalog = _catalog()
+        anchor = await asyncio.to_thread(
+            promote_anchor,
+            catalog,
+            body.verification_id,
+            scope=scope,
+            embedding=embedding,
         )
     except OwnerUnavailable as exc:
         raise HTTPException(status_code=503, detail="overgraph_owner_unavailable") from exc
     except (PermissionError, KeyError, ValueError) as exc:
         raise _http(exc) from exc
-    anchor = Anchor(
-        id=str(props.get("id") or ""), verification_id=str(props.get("verification_id") or ""),
-        source_unit_id=str(props.get("source_unit_id") or ""),
-        classification_id=str(props.get("classification_id") or ""),
-        category=str(props.get("category") or ""), polarity=str(props.get("polarity") or "positive"),
-        content_hash=str(props.get("content_hash") or ""), status=str(props.get("status") or "draft"),
-        embedding=EmbeddingSpec(
-            model=str(props.get("embedding_model") or ""),
-            revision=str(props.get("embedding_revision") or ""),
-            dimension=int(props.get("embedding_dimension") or 0),
-        ),
-        vector=None, scope_key=str(props.get("scope_key") or ""),
-        provenance={"reviewer_id": str(props.get("reviewer_id") or ""), "question": str(props.get("question") or "")},
-    )
     return anchor_json(anchor)
 
 
@@ -372,11 +457,39 @@ async def api_list_anchors(
 @router.post("/anchor-sets")
 async def api_build_set(body: BuildSetWrite) -> dict:
     scope = _scope(body.customer_id)
+    owner = get_owner_runtime().client
+    embedding = await _embedding()
     try:
-        repository = ClauseRepository(get_owner_runtime().require_client())
-        props = await repository.build_anchor_set(
-            scope=scope, category=body.category,
-            embedding=await _embedding(),
+        if owner is not None:
+            repository = ClauseRepository(owner)
+            props = await repository.build_anchor_set(
+                scope=scope, category=body.category,
+                embedding=embedding,
+                holdout_ids=tuple(body.holdout_ids),
+                max_per_polarity=body.max_per_polarity,
+            )
+            item = AnchorSet(
+                id=str(props.get("id") or ""), version=int(props.get("version") or 1),
+                category=str(props.get("category") or ""), status=str(props.get("status") or "active"),
+                selection_method="deterministic_diversity",
+                embedding=EmbeddingSpec(
+                    model=str(props.get("embedding_model") or ""),
+                    revision=str(props.get("embedding_revision") or ""),
+                    dimension=int(props.get("embedding_dimension") or 0),
+                ),
+                holdout_ids=tuple(item for item in str(props.get("holdout_ids") or "").split(",") if item),
+                member_ids=tuple(props.get("member_ids") or ()),
+                scope_key=scope.scope_key, created_at_ms=int(props.get("created_at_ms") or 0),
+            )
+            return set_json(item)
+
+        catalog = _catalog()
+        item = await asyncio.to_thread(
+            build_anchor_set,
+            catalog,
+            scope=scope,
+            category=body.category,
+            embedding=embedding,
             holdout_ids=tuple(body.holdout_ids),
             max_per_polarity=body.max_per_polarity,
         )
@@ -384,30 +497,25 @@ async def api_build_set(body: BuildSetWrite) -> dict:
         raise HTTPException(status_code=503, detail="overgraph_owner_unavailable") from exc
     except (PermissionError, KeyError, ValueError) as exc:
         raise _http(exc) from exc
-    item = AnchorSet(
-        id=str(props.get("id") or ""), version=int(props.get("version") or 1),
-        category=str(props.get("category") or ""), status=str(props.get("status") or "active"),
-        selection_method="deterministic_diversity",
-        embedding=EmbeddingSpec(
-            model=str(props.get("embedding_model") or ""),
-            revision=str(props.get("embedding_revision") or ""),
-            dimension=int(props.get("embedding_dimension") or 0),
-        ),
-        holdout_ids=tuple(item for item in str(props.get("holdout_ids") or "").split(",") if item),
-        member_ids=tuple(props.get("member_ids") or ()),
-        scope_key=scope.scope_key, created_at_ms=int(props.get("created_at_ms") or 0),
-    )
     return set_json(item)
 
 
 @router.post("/anchors/mark-stale")
 async def api_mark_stale(customer_id: int | None = Query(default=None)) -> dict:
     scope = _scope(customer_id)
+    owner = get_owner_runtime().client
+    embedding = await _embedding()
     try:
-        repository = ClauseRepository(get_owner_runtime().require_client())
-        changed = await repository.mark_stale_embeddings(
-            scope=scope, expected=await _embedding(),
-        )
+        if owner is not None:
+            repository = ClauseRepository(owner)
+            changed = await repository.mark_stale_embeddings(
+                scope=scope, expected=embedding,
+            )
+        else:
+            catalog = _catalog()
+            changed = await asyncio.to_thread(
+                mark_stale_embeddings, catalog, scope=scope, expected=embedding,
+            )
     except OwnerUnavailable as exc:
         raise HTTPException(status_code=503, detail="overgraph_owner_unavailable") from exc
     except (PermissionError, KeyError, ValueError) as exc:
