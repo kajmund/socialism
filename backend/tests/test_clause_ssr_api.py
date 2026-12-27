@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.services.knowledge.scope import shared_scope
+from app.services.overgraph.owner_runtime import get_owner_runtime
 from tests.clause_ssr_fakes import seed_units, unit_vector
 
 
@@ -11,6 +12,30 @@ def _seed_clause(research_overgraph):
         ("tu-a", "Avtalet kan sägas upp med tre månaders varsel.", unit_vector(0), "doc-1", 0),
         ("tu-b", "Årsavgiften är 8 000 kronor.", unit_vector(4), "doc-1", 1),
     ])
+
+
+async def test_embedded_catalog_without_owner_socket(client, research_overgraph, monkeypatch):
+    """Mutation routes must not require an Owner client when the API runs embedded."""
+    _seed_clause(research_overgraph)
+    monkeypatch.setattr(get_owner_runtime(), "client", None)
+
+    created = await client.post(
+        "/clause-ssr/classifications",
+        json={
+            "slug": "termination",
+            "question": "Är det här en uppsägningsklausul?",
+            "category": "termination",
+        },
+    )
+    assert created.status_code == 200
+    classification_id = created.json()["id"]
+
+    queue = await client.get(
+        "/clause-ssr/queue",
+        params={"classification_id": classification_id, "limit": 1},
+    )
+    assert queue.status_code == 200, queue.text
+    assert queue.json()["cards"][0]["unit_id"] == "tu-a"
 
 
 async def test_admin_queue_yes_no_undo_resume(client, research_overgraph):
