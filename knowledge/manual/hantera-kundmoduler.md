@@ -9,7 +9,7 @@ tags: [grunddata]
 
 Ytan **Verktyg** → **Kunder** syns bara för **administratör**.
 
-Varje kund har en uppsättning **tillgängliga moduler** (till exempel politisk simulering, Due Diligence, Expertgranskning och Rättsunderlag). Det styr vilka ytor inloggningen öppnar, vilka länkar som syns i vänstermenyn och vilka rapportflikar som visas — inte bara inloggningsrollen.
+Varje kund har en uppsättning **tillgängliga moduler** (till exempel politisk simulering, Due Diligence, Expertgranskning, Rättsunderlag och Tabular Review). Det styr vilka ytor inloggningen öppnar, vilka länkar som syns i vänstermenyn och vilka rapportflikar som visas — inte bara inloggningsrollen.
 
 Kunden kan också ha en **produkt**. Produkten styr hela gränssnittet och är skild från modulerna. **Standard** använder den vanliga adminytan. **SME** ersätter adminytan med SME-chatten; modulerna kan fortfarande användas under huven men visas inte i någon modulmeny.
 

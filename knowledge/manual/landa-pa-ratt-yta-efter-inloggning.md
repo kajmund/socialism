@@ -17,7 +17,8 @@ När kunden har produkten **Standard** gäller modulerna:
 2. Finns **inte** politik men **Due Diligence** → du landar i **bolagsytan** (`/bolag`).
 3. Finns bara **Expertgranskning** → du landar på expertgranskningslistan.
 4. Finns bara **Rättsunderlag** → du landar på rättsunderlagslistan.
-5. **Inga moduler** → inloggningen meddelar att kontot saknar tilldelade moduler.
+5. Finns bara **Tabular Review** → du landar på Tabular Review-listan.
+6. **Inga moduler** → inloggningen meddelar att kontot saknar tilldelade moduler.
 
 Prioritet vid flera moduler: politik före Due Diligence; därefter övriga moduler enligt samma lista.
 
@@ -35,7 +36,7 @@ Administratörer öppnar **Verktyg** via **Admin** i användarmenyn (modal ovanp
 
 ## Byta yta efteråt
 
-Med flera moduler byter du via vänstermenyn — till exempel mellan **Körningar**, **Kampanjer**, **Expertgranskning** och **Rättsunderlag**. Rapporter, återkoppling och bakgrundsjobb är gemensamma länkar som filtreras efter modul där det behövs.
+Med flera moduler byter du via vänstermenyn — till exempel mellan **Körningar**, **Kampanjer**, **Expertgranskning**, **Rättsunderlag** och **Tabular Review**. Rapporter, återkoppling och bakgrundsjobb är gemensamma länkar som filtreras efter modul där det behövs.
 
 ## Relaterade guider
 

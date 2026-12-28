@@ -1,5 +1,11 @@
 # Manual update log
 
+## 2026-12-28
+
+* **Översikt / inloggning**: Översikten länkar nu till Due Diligence, Expertgranskning, Rättsunderlag, Tabular Review och profil. Efter inloggning beskrivs landning på Tabular Review när det är enda modulen.
+* **Personas**: Guiden för kompositören nämner uttryckligen fältet **Anekdot** och presentationsläget.
+* **Kunder**: Modullistan inkluderar Tabular Review som exempel.
+
 ## 2026-11-02
 
 * **SME**: Guiden för SME-chatten beskriver tvånivå-val av företag/klient och namngiven chatt (**Ny chatt**), samt **Diagram** i arbetsytan (staplar, ringar och siffror med källreferenser).

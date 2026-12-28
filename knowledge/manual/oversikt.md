@@ -30,6 +30,19 @@ På en liten skärm öppnar du menyn med knappen uppe till höger.
 
 Rapporter beställs från en körnings resultat och listas under **Rapporter**.
 
+## Andra modulytor
+
+Utöver den politiska simuleringen (personas, populationer, budskap, körningar) kan kunden ha fler moduler. Då dyker egna menylänkar upp:
+
+1. **Due Diligence** — bolagsytan med kampanjer, experter och paneler. Se [Använda Due Diligence-ytan](anvanda-due-diligence-ytan.md).
+2. **Expertgranskning** — ladda upp underlag, välj panel och följ live-panel samt rapport. Se [Använda expertgranskning](anvanda-expertgranskning.md).
+3. **Rättsunderlag** — spara utkast, samla källor och läs PM. Se [Använda rättsunderlag](anvanda-rattsunderlag.md).
+4. **Tabular Review** — jämför avtal mot klausulankare i en tabell. Se [Använda Tabular Review](tabular-review.md).
+
+**Profil** (`/profil`) når du från användarmenyn: namn, yrkesroll, profilbild och expertförslag. Se [Profil och organisationsuppgifter](profil-och-organisation.md).
+
+Vilka moduler som syns styrs per kund under **Verktyg** → **Kunder**. Var du landar efter inloggning beror på produkt och moduler — se [Landa på rätt yta efter inloggning](landa-pa-ratt-yta-efter-inloggning.md).
+
 ## Relaterade guider
 
 - [Logga in](logga-in.md)
@@ -41,3 +54,5 @@ Rapporter beställs från en körnings resultat och listas under **Rapporter**.
 - [Använda playground](anvanda-playground.md)
 - [Hantera embedding-cache](hantera-embedding-cache.md)
 - [Visa expertminnen](visa-expertminnen.md)
+- [Landa på rätt yta efter inloggning](landa-pa-ratt-yta-efter-inloggning.md)
+- [Använda Tabular Review](tabular-review.md)
