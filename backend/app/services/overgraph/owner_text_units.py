@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+
+from app.services.overgraph.catalogs import require_knowledge
 from app.services.overgraph.labels import TEXT_UNIT
 from app.services.overgraph.model import GraphRecord, TextUnitView
 from app.services.overgraph.owner import OwnerClient
+from app.services.overgraph.owner_runtime import get_owner_runtime
 from app.services.overgraph.views import text_unit_view
 
 PAGE_LIMIT = 1000
@@ -74,6 +78,19 @@ async def get_unit(client: OwnerClient, unit_id: str) -> TextUnitView | None:
         key=unit_id, labels=(TEXT_UNIT,), props=dict(props),
         engine_id=response.get("ids", {}).get(f"{TEXT_UNIT}:{unit_id}"),
     ))
+
+
+async def resolve_unit(unit_id: str) -> TextUnitView | None:
+    """Load one TextUnit via the Owner or the embedded knowledge catalog."""
+    owner = get_owner_runtime().client
+    if owner is not None:
+        return await get_unit(owner, unit_id)
+
+    def _from_catalog() -> TextUnitView | None:
+        row = require_knowledge().get_by_key(TEXT_UNIT, unit_id)
+        return text_unit_view(row) if row is not None else None
+
+    return await asyncio.to_thread(_from_catalog)
 
 
 async def get_unit_vector(
