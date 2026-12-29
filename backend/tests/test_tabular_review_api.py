@@ -11,6 +11,7 @@ from app.database.models import CanonicalDocumentRecord, Kund, SsrAnchorSet
 from app.database.tabular_review import TabularReviewVerificationLabel
 from app.services.knowledge.units import hash_text
 from app.services.overgraph.catalogs import require_knowledge
+from app.services.overgraph.owner_runtime import get_owner_runtime
 from app.services.overgraph.write import upsert_text_unit
 from app.services.ssr import set_embedder
 from app.services.clause_ssr.anchors import promote_anchor
@@ -364,3 +365,44 @@ async def test_revoked_anchor_preserves_locked_history_and_blocks_new_match(
             ).scalars().all()
         )
         assert clause_rows == []
+
+
+async def test_embedded_catalog_without_owner_socket(client_db, review_embedder):
+    """Default local setup has no Owner socket; tabular review must use embedded catalog."""
+    client, factory = client_db
+    runtime = get_owner_runtime()
+    previous_client = runtime.client
+    runtime.client = None
+    try:
+        await _enable_module(factory)
+        await _document(factory, doc_id="hit-doc", title="Avtal A")
+        anchor_id = await _clause_set(factory)
+
+        anchors = await client.get("/tabular-reviews/clause-anchors")
+        assert anchors.status_code == 200, anchors.text
+        assert any(item["id"] == anchor_id for item in anchors.json())
+
+        created = await client.post(
+            "/tabular-reviews",
+            json={
+                "name": "Klausulöversikt",
+                "document_ids": ["hit-doc"],
+                "columns": [
+                    {
+                        "title": "Uppsägningstid",
+                        "anchor_set_id": anchor_id,
+                        "label": "uppsagning",
+                    }
+                ],
+                "score_threshold": 0.35,
+            },
+        )
+        assert created.status_code == 201, created.text
+        review_id = created.json()["id"]
+
+        ran = await client.post(f"/tabular-reviews/{review_id}/run")
+        assert ran.status_code == 200, ran.text
+        hit = ran.json()["rows"][0]["cells"][0]
+        assert hit["status"] == "hit"
+    finally:
+        runtime.client = previous_client
