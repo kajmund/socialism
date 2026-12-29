@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,7 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.auth.dependencies import get_current_user
 from app.database.models import UserAccount
 from app.services.clause_ssr import owner_select
+from app.services.clause_ssr.select import get_anchor_set, list_anchor_sets
 from app.services.knowledge.scope import customer_scope
+from app.services.overgraph.catalogs import Catalog, get_runtime
+from app.services.overgraph.text_units import load_text_units
 from app.services.overgraph.isolation import can_reference
 from app.database.session import get_session
 from app.database.tabular_review import TabularReview, TabularReviewCell, TabularReviewVerificationLabel
@@ -50,14 +54,35 @@ from app.services.tabular_review.types import ColumnSpec
 router = APIRouter(prefix="/tabular-reviews", tags=["tabular-reviews"])
 
 
+def _catalog() -> Catalog:
+    runtime = get_runtime()
+    if runtime is None:
+        raise HTTPException(status_code=503, detail="overgraph_unavailable")
+    return runtime.knowledge
+
+
+def _version_vectors_from_catalog(
+    catalog: Catalog, document_version_id: str,
+) -> dict[str, list[float]]:
+    vectors: dict[str, list[float]] = {}
+    for row in load_text_units(catalog, document_version_id=document_version_id):
+        if row.dense_vector:
+            vectors[row.key] = list(row.dense_vector)
+    return vectors
+
+
 def _error(exc: TabularReviewError) -> HTTPException:
     status = 404 if str(exc) in {"review_not_found", "column_not_found", "document_not_found"} else 400
     return HTTPException(status_code=status, detail=str(exc))
 
 
 async def _embeddings_from_catalog(document_version_id: str) -> dict[str, list[float]]:
-    return await load_version_vectors(
-        get_owner_runtime().require_client(), document_version_id,
+    owner = get_owner_runtime().client
+    if owner is not None:
+        return await load_version_vectors(owner, document_version_id)
+    catalog = _catalog()
+    return await asyncio.to_thread(
+        _version_vectors_from_catalog, catalog, document_version_id,
     )
 
 
@@ -74,10 +99,14 @@ async def _validate_clause_column(
     anchor_set_id: str, label: str, *, customer_id: int
 ) -> None:
     scope = customer_scope(customer_id)
+    owner = get_owner_runtime().client
     try:
-        anchor_set = await owner_select.get_anchor_set(
-            get_owner_runtime().require_client(), anchor_set_id
-        )
+        if owner is not None:
+            anchor_set = await owner_select.get_anchor_set(owner, anchor_set_id)
+        else:
+            anchor_set = await asyncio.to_thread(
+                get_anchor_set, _catalog(), anchor_set_id,
+            )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="anchor_set_not_found") from exc
     if not can_reference(scope, anchor_set.scope_key):
@@ -103,9 +132,15 @@ async def list_clause_anchors(
     session: AsyncSession = Depends(get_session),
 ) -> list[dict]:
     kund = await require_tabular_review_kund(session, user)
-    rows = await owner_select.list_anchor_sets(
-        get_owner_runtime().require_client(), customer_id=kund.id, active_only=True,
-    )
+    owner = get_owner_runtime().client
+    if owner is not None:
+        rows = await owner_select.list_anchor_sets(
+            owner, customer_id=kund.id, active_only=True,
+        )
+    else:
+        rows = await asyncio.to_thread(
+            list_anchor_sets, _catalog(), customer_id=kund.id, active_only=True,
+        )
     return [
         {
             "id": row.id,
@@ -280,11 +315,13 @@ async def run_tabular_review(
         )
     factory = async_sessionmaker(session.bind, expire_on_commit=False, class_=AsyncSession)
     await session.commit()
+    owner = get_owner_runtime().client
+    catalog = None if owner is not None else _catalog()
     try:
         await fill_review(
             factory,
             review_id,
-            catalog=None,
+            catalog=catalog,
             embeddings_by_document=embeddings,
             customer_id=kund.id,
         )
