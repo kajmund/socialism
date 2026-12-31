@@ -139,13 +139,10 @@ async def _graph_reference_stale(session: AsyncSession, workspace: VoiceWorkspac
     scopes = {"shared", f"customer:{workspace.customer_id}"}
     if version is None or document is None or version.scope_key not in scopes or document.scope_key != version.scope_key:
         raise HTTPException(status_code=404, detail="workspace_graph_source_not_found")
-    unit_ids = ref.snapshot.get("supporting_text_unit_ids", [])
-    from app.services.overgraph.owner_runtime import get_owner_runtime
-    from app.services.overgraph.research_owner import load_text_units_via_owner
+    from app.services.overgraph.owner_text_units import resolve_text_units_by_ids
 
-    units = await load_text_units_via_owner(
-        get_owner_runtime().require_client(), list(unit_ids),
-    )
+    unit_ids = ref.snapshot.get("supporting_text_unit_ids", [])
+    units = await resolve_text_units_by_ids(list(unit_ids))
     if not unit_ids or any(
         unit is None or unit.document_version_id != version.id or unit.scope_key != version.scope_key
         for unit in units
