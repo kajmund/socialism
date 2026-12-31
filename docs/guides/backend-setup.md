@@ -107,6 +107,11 @@ the standalone cutover.
 | `SUPABASE_S3_ACCESS_KEY_ID` | for Storage | — | S3 access key from Dashboard → Storage → S3. Required to upload annual reports or persist report artifacts |
 | `SUPABASE_S3_SECRET_ACCESS_KEY` | for Storage | — | Matching S3 secret. Backend only |
 | `SUPABASE_S3_REGION` | for Storage | — | Project region shown on the Storage S3 page |
+| `OVERGRAPH_DIR` | no | `data/overgraph` | On-disk embedded OverGraph catalogs (knowledge + memory) when Owners are not configured |
+| `OVERGRAPH_OWNER_SOCKET` | no | empty | Knowledge Owner Unix socket. Empty = default local/dev embedded catalog (`OwnerRuntime.client is None`). Set only when running a Knowledge Owner process. See [overgraph-owner-mode.md](overgraph-owner-mode.md) |
+| `OVERGRAPH_OWNER_CATALOG_ID` | no | empty | Optional catalog id for the Knowledge Owner client |
+| `OVERGRAPH_TENANT_OWNER_SOCKETS` | no | empty | `customer_id=/path.sock` comma list. Empty means no tenant Owner routes |
+| `OVERGRAPH_MEMORY_OWNER_SOCKET` | no | empty | Memory Owner socket. Empty keeps the legacy local memory catalog open |
 
 `.env` example:
 
@@ -363,6 +368,7 @@ SWE consumer contracts (`-m swe_runtime`) need `make swe-native` first, or run
 | Symptom | Likely cause |
 | ------- | ------------ |
 | `ModuleNotFoundError: swe_native` / skipped `swe_runtime` tests | Extension not built — run `make swe-native` ([swe-consumer.md](swe-consumer.md)) |
+| Clause SSR decide/undo/promote, Tabular Review create/run, or workspace `read_source` returns 503 with **no** Owner socket | Those paths still call `require_client()` on `main` while list/ingest already use the embedded catalog. Open fixes: [#474](https://github.com/kajmund/socialism/pull/474) (clause), [#477](https://github.com/kajmund/socialism/pull/477) (tabular), [#476](https://github.com/kajmund/socialism/pull/476) (navigation). Ops map: [overgraph-owner-mode.md](overgraph-owner-mode.md) |
 | Research / result reuse returns HTTP 503 `knowledge_requires_owner_read` with Owner socket configured | `find_completed_research` → `result_search._seeds` still calls `require_current_index()`, which opens the local knowledge catalog; Owner mode forbids that. Graph hybrid candidate search is Owner-backed; Tantivy lexical seeding is not (see [overgraph-owner-retrieval.md](../architecture/overgraph-owner-retrieval.md)). Open fix: [#465](https://github.com/kajmund/socialism/pull/465). Broader Owner ops: [overgraph-owner-mode.md](overgraph-owner-mode.md) |
 | `GET /document-properties/lookup` crashes / 500 when Knowledge Owner is configured | Endpoint passes `runtime.knowledge` (None in Owner mode) into local lookup helpers. Open fix: [#473](https://github.com/kajmund/socialism/pull/473) (`lookup_document_properties_via_owner`). Ops map: [overgraph-owner-mode.md](overgraph-owner-mode.md) |
 | Admin `GET /overgraph` 500 after setting `OVERGRAPH_MEMORY_OWNER_SOCKET` | Catalog list still calls `catalog_summary(runtime.memory)` while memory is Owner-owned (`None`). Open fix: [#472](https://github.com/kajmund/socialism/pull/472) (memory list/query/node via `memory_owner_client()`). Ops map: [overgraph-owner-mode.md](overgraph-owner-mode.md) |

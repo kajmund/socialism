@@ -5,12 +5,16 @@ instead of opening catalogs in-process. Companion to
 [catalog-owner-routing.md](../architecture/catalog-owner-routing.md) and
 [overgraph-owner-read-facade.md](../architecture/overgraph-owner-read-facade.md).
 
-**Last verified against `main`:** `3ce0de06` (2026-12-27). Open Owner-mode
+**Last verified against `main`:** `3ce0de06` (2026-12-31). Open Owner-mode
 fixes that are **not** on `main` yet: [#472](https://github.com/kajmund/socialism/pull/472),
 [#473](https://github.com/kajmund/socialism/pull/473),
 [#465](https://github.com/kajmund/socialism/pull/465),
 [#462](https://github.com/kajmund/socialism/pull/462),
 [#440](https://github.com/kajmund/socialism/pull/440).
+Open **embedded-catalog** local-dev fixes (socket unset):
+[#474](https://github.com/kajmund/socialism/pull/474),
+[#476](https://github.com/kajmund/socialism/pull/476),
+[#477](https://github.com/kajmund/socialism/pull/477).
 
 ## Intent
 
@@ -23,19 +27,71 @@ fixes that are **not** on `main` yet: [#472](https://github.com/kajmund/socialis
 | Admin graph browse | `app/api/overgraph.py` (`/overgraph`) |
 | Document-property inventory | `GET /document-properties/lookup` |
 | Kund document purge | `kund_dokument._delete_customer_rows` |
+| Clause SSR HTTP | `app/api/clause_ssr.py` |
+| Tabular Review HTTP | `app/api/tabular_reviews.py` |
+| Document navigation / workspace unit reads | `document_navigation.py`, `owner_text_units.resolve_unit` |
 
-Owner mode means **exactly one authoritative Owner per active catalog**. The
-API process must not open or write an Owner-owned catalog locally. Missing
-routes fail explicitly (503 / startup failure), never with a silent empty
-graph.
+Owner mode means **exactly one authoritative Owner per active catalog**. When
+a Knowledge Owner socket **is** configured, the API process must not open or
+write that catalog locally, and missing routes fail explicitly (503 /
+startup failure) — never with a silent empty graph. When the socket is
+**unset**, default local/dev still uses the in-process embedded knowledge
+catalog for product surfaces that already have sync helpers (see below).
 
 ## Configuration
 
 | Variable | Effect |
 | --- | --- |
-| Knowledge Owner socket (existing owner runtime) | Shared knowledge catalog; `runtime.knowledge` is `None` in the API process |
+| `OVERGRAPH_OWNER_SOCKET` | Knowledge Owner Unix socket. Empty → `OwnerRuntime.client is None` (embedded local catalog stays open in the API process) |
+| `OVERGRAPH_OWNER_CATALOG_ID` | Optional catalog id passed to `OwnerClient` |
+| `OVERGRAPH_DIR` | On-disk embedded catalog root (default `data/overgraph`) |
 | `OVERGRAPH_MEMORY_OWNER_SOCKET` | Memory catalog via Owner; backend does not open local memory when set |
 | `OVERGRAPH_TENANT_OWNER_SOCKETS` | `customer_id=/path.sock` comma list; each configured route is health-checked at startup |
+
+## Local embedded catalog vs Owner socket
+
+`app/services/overgraph/owner_runtime.py` binds the Knowledge Owner on boot
+from `settings.overgraph_owner_socket`. Empty string leaves
+`get_owner_runtime().client is None` and status `disabled`. That is the
+**default local setup**.
+
+Correct branching (used by list endpoints on `main`, and by open PRs for
+mutations / tabular / navigation):
+
+```text
+owner = get_owner_runtime().client
+if owner is not None:
+    # Owner protocol (async)
+else:
+    # in-process catalog helpers via asyncio.to_thread(...)
+```
+
+This is **not** a silent fallback while an Owner is configured. If the socket
+is set but the Owner is down, writes/reads that go through
+`require_client()` / Owner helpers fail with `OwnerUnavailable` → typically
+HTTP 503 `overgraph_owner_unavailable`. Do not “heal” that by opening the
+local catalog behind a configured Owner.
+
+### What `main` does today (verified)
+
+| Surface | Owner configured | Socket unset (embedded) |
+| --- | --- | --- |
+| Clause SSR list / upsert classification / list sets / match | Owner helpers | Sync catalog helpers (`_catalog()`) |
+| Clause SSR queue / decision / undo / promote / build-set / mark-stale | `require_client()` first | **503** even though list paths already branch — bug |
+| Tabular Review anchors / embeddings / `fill_review` | `require_client()` only | **503** create/run despite embedded clause data |
+| Document navigation `_units` / workspace citation unit load | `require_client()` only | **503** on `read_source` / search / citations |
+
+### Open fixes (not on `main` yet)
+
+| PR | Branch tip intent | Key symbols |
+| --- | --- | --- |
+| [#474](https://github.com/kajmund/socialism/pull/474) | Clause SSR mutations branch like list routes | `record_decision_embedded`, `promote_anchor`, `get_or_create_session` + `asyncio.to_thread` when `client is None` |
+| [#476](https://github.com/kajmund/socialism/pull/476) | Document navigation + workspace unit reads | `_units` → `_load_units_for_versions(require_knowledge(), …)`; `resolve_unit` in `owner_text_units.py` |
+| [#477](https://github.com/kajmund/socialism/pull/477) | Tabular Review create/run without Owner | `get_anchor_set` / `list_anchor_sets` / catalog vectors; `fill_review(..., catalog=_catalog())` when no Owner |
+
+Regression tests on those branches:
+`test_embedded_catalog_without_owner_socket` (clause + tabular),
+`test_document_navigation_embedded.py`.
 
 Health: `GET /health/overgraph-owner` reports per-catalog readiness
 (`request_write_paths_ready` for knowledge / tenant / memory). The global
@@ -117,12 +173,16 @@ opens the local knowledge catalog. Owner mode maps that to 503
 
 | Symptom | Likely cause |
 | --- | --- |
+| Clause SSR list works but decide/undo/promote returns 503 with no Owner socket | Mutation routes still call `require_client()` on `main`; need #474 |
+| Tabular Review create/run 503 with no Owner socket | API always used `require_client()`; need #477 |
+| Workspace `read_source` / citation 503 with no Owner socket | `_units` / unit resolve always used `require_client()`; need #476 |
 | 503 `knowledge_requires_owner_read` on research reuse / Find | Unmigrated Tantivy seed (`require_current_index`); see #465 |
 | `GET /document-properties/lookup` 500 / TypeError in Owner mode | Local catalog closed; need #473 |
 | Admin `/overgraph` 500 after enabling memory Owner | `runtime.memory is None`; need #472 |
 | Purged kund documents still appear in Find/Q&A | Tenant Owner not purged; need #472 |
 | Tenant op fails at first use, knowledge-only health OK | Missing `OVERGRAPH_TENANT_OWNER_SOCKETS` entry for that customer |
 | Health `write_paths_ready` stays false | Expected until every production write path has an Owner acceptance test |
+| Configured Owner down, API opens local catalog anyway | Bug — report it; never treat embedded helpers as failover for a configured socket |
 
 ## Acceptance / tests to re-run after Owner changes
 
@@ -136,6 +196,11 @@ uv run pytest tests/test_document_properties_api.py \
   tests/test_document_properties_graph_persistence.py \
   tests/test_kund_tenant_owner_purge.py \
   tests/test_overgraph_memory_owner_api.py
+
+# Embedded-catalog local-dev regressions (on #474/#476/#477 branches):
+uv run pytest tests/test_clause_ssr_api.py::test_embedded_catalog_without_owner_socket \
+  tests/test_tabular_review_api.py::test_embedded_catalog_without_owner_socket \
+  tests/test_document_navigation_embedded.py
 ```
 
 ## See also
@@ -144,4 +209,6 @@ uv run pytest tests/test_document_properties_api.py \
 - Read facade inventory: [overgraph-owner-read-facade.md](../architecture/overgraph-owner-read-facade.md)
 - Retrieval / Tantivy: [overgraph-owner-retrieval.md](../architecture/overgraph-owner-retrieval.md)
 - Tenant SQL scope invariant: [knowledge-tenant-scope.md](knowledge-tenant-scope.md)
+- Tabular Review runbook: [tabular-review.md](tabular-review.md)
+- Document ingest / navigation readiness: [document-knowledge-ingest.md](document-knowledge-ingest.md)
 - Backend env + pitfalls: [backend-setup.md](backend-setup.md)

@@ -4,8 +4,10 @@ Opt-in SSR contract table: one agreement per row, one clause category per
 column. Cells show the best **verbatim** TextUnit plus cosine similarity — no
 LLM fill, no Jev/SWE/research path, and no automatic SSR anchor promotion.
 
-**Last verified against `main`:** `3ce0de06` (2026-12-24) — threshold 0.35;
+**Last verified against `main`:** `3ce0de06` (2026-12-31) — threshold 0.35;
 approve never promotes SSR anchors; Laya C4 (#469) still out of tree.
+Local/dev without `OVERGRAPH_OWNER_SOCKET` still 503s on create/run until
+[#477](https://github.com/kajmund/socialism/pull/477) merges.
 
 Operator how-to (Swedish UI):
 [`knowledge/manual/tabular-review.md`](../../knowledge/manual/tabular-review.md).
@@ -18,7 +20,8 @@ Product/spec detail:
 | --- | --- |
 | HTTP API + module gate | `backend/app/api/tabular_reviews.py`, `services/tabular_review/access.py` |
 | Persist / fill / rank / cache | `backend/app/services/tabular_review/` + `database/tabular_review.py` |
-| Clause AnchorSet reads (OverGraph Owner) | `services/clause_ssr/owner_select.py` via Owner runtime |
+| Clause AnchorSet reads (Owner path) | `services/clause_ssr/owner_select.py` via Owner runtime |
+| Clause AnchorSet reads (embedded path) | `services/clause_ssr/select.py` (`get_anchor_set` / `list_anchor_sets`) — used when Owner client is `None` after #477 |
 | SPA list + review UI | `frontend/src/pages/TabularReviewsPage.tsx`, `TabularReviewPage.tsx`, `components/tabular-review/` |
 | Module nav (SPA `/tabular-review`) | `frontend/src/modules/tabularReview/manifest.ts` (`id: tabular_review`) |
 
@@ -83,17 +86,29 @@ uv run python scripts/benchmark_tabular_review.py
 | 403 `tabular_review_disabled` | Module not on kund | Add `tabular_review` under Verktyg → Kunder |
 | Empty document list | No current `DocumentVersionRecord` for kund | Ingest/index agreements for that customer |
 | 400 `anchor_set_not_active` / `label_not_in_anchor_set` | Column points at inactive set or wrong category | Use an active Klausul AnchorSet; label must equal set category |
+| Create / list anchors / run returns 503 with no Owner socket | On `main`, API always calls `get_owner_runtime().require_client()` | Open fix [#477](https://github.com/kajmund/socialism/pull/477); or run a Knowledge Owner locally |
 | `text unit embeddings missing` on run | Vectors not loaded for selected units | Ensure Owner/catalog embeddings exist for the document versions |
 | Expecting LLM extraction or auto anchors | Out of v1 scope | See later phases; labels never promote anchors |
 | Looking for Jev/SWE hooks in this path | Intentionally isolated | Do not wire research/SWE into tabular fill |
 
-## Owner-mode note
+## Owner vs embedded catalog
 
-Clause SSR / Tabular Owner-read migration is still incomplete on `main`
-(see [overgraph-owner-read-facade.md](../architecture/overgraph-owner-read-facade.md)).
-Write paths for anchors already go through Owner; some Tabular snapshot/search
-reads remain Phase C. Prefer fail-closed Owner behavior over local catalog
-fallbacks.
+`fill_review` already accepts `catalog: Catalog | None` and loads anchors/units
+from Owner **or** the embedded catalog (`_load_anchors_and_units`). On `main`
+the HTTP layer still passes `catalog=None` and gates every graph touch on
+`require_client()`, so default local config (`OVERGRAPH_OWNER_SOCKET` unset)
+returns **503** even though clause data lives in the in-process knowledge
+catalog.
+
+[#477](https://github.com/kajmund/socialism/pull/477) branches on
+`get_owner_runtime().client`: Owner path unchanged; embedded path uses
+`list_anchor_sets` / `get_anchor_set` / `load_text_units` and passes
+`catalog=_catalog()` into `fill_review`. That is the same pattern as clause
+SSR list routes — **not** a failover when an Owner socket is configured.
+
+Broader Owner ops map:
+[overgraph-owner-mode.md](overgraph-owner-mode.md). Migration inventory:
+[overgraph-owner-read-facade.md](../architecture/overgraph-owner-read-facade.md).
 
 ## Later verification (not on `main` yet)
 

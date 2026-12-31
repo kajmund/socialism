@@ -27,6 +27,16 @@ when `extraction_status` is `ok` and extracted text is present — after
 TextUnits are indexed. PDF files without a usable text layer end in
 `needs_ocr`; this phase has no OCR fallback.
 
+**Local/dev pitfall (verified on `main` `3ce0de06`):** document navigation
+(`document_navigation._units`) and workspace citation unit loads still call
+`get_owner_runtime().require_client()`. With `OVERGRAPH_OWNER_SOCKET` unset,
+`read_source` / search / citations 503 even though TextUnits already sit in
+the embedded knowledge catalog. Open fix:
+[#476](https://github.com/kajmund/socialism/pull/476)
+(`resolve_unit` + embedded `_load_units_for_versions`). Same Owner-vs-embedded
+pattern as clause SSR / tabular — see
+[overgraph-owner-mode.md](overgraph-owner-mode.md).
+
 Classification and tag proposals are later enrichment. They must not block
 searchability. Batch UI "searchable" still means the tenant OverGraph write
 completed; experts can use the original text as soon as it is indexed.
