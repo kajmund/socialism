@@ -168,8 +168,10 @@ from app.services.research.question_graph import (
     QuestionEvidenceGraph,
 )
 from app.services.research.question_iteration import (
+    QuestionLineageEdge,
     attach_freeze_grounded_refs,
     bind_runtime_needs_to_questions,
+    materialize_pending_lineage_edges,
     prepare_iterative_follow_ups,
 )
 from app.services.research.question_reuse import (
@@ -741,12 +743,14 @@ async def _plan_and_persist_follow_ups(  # noqa: PLR0913
         assessment_pass=assessment.assessment_pass,
         allowed_source_types=allowed_source_types,
     )
+    pending_owner: list[QuestionLineageEdge] = []
     accepted = await prepare_iterative_follow_ups(
         session,
         graph=question_graph,
         context=context,
         accepted=accepted,
         previous=previous,
+        pending_owner=pending_owner,
     )
     accepted = take_needs_within_budget(accepted, current_count=len(previous), max_needs=max_needs)
     if not accepted:
@@ -757,6 +761,7 @@ async def _plan_and_persist_follow_ups(  # noqa: PLR0913
         graph=question_graph,
         context=context,
         attempt_id=attempt.id,
+        pending_owner=pending_owner,
     )
     accepted_ids = {need.research_need_id for need in accepted}
     seeded = await seed_need_executions(
@@ -779,6 +784,8 @@ async def _plan_and_persist_follow_ups(  # noqa: PLR0913
     ]
     if not pending:
         return "no_novel_followups"
+    await session.commit()
+    await materialize_pending_lineage_edges(session, pending_owner)
     return accepted
 
 
@@ -890,12 +897,14 @@ async def _plan_and_persist_global_needs(  # noqa: PLR0913
         id_prefix="global",
         allowed_source_types=allowed_source_types,
     )
+    pending_owner: list[QuestionLineageEdge] = []
     accepted = await prepare_iterative_follow_ups(
         session,
         graph=question_graph,
         context=context,
         accepted=accepted,
         previous=previous,
+        pending_owner=pending_owner,
     )
     accepted = take_needs_within_budget(accepted, current_count=len(previous), max_needs=max_needs)
     if not accepted:
@@ -910,6 +919,7 @@ async def _plan_and_persist_global_needs(  # noqa: PLR0913
         graph=question_graph,
         context=context,
         attempt_id=attempt.id,
+        pending_owner=pending_owner,
     )
     accepted_ids = {need.research_need_id for need in accepted}
     seeded = await seed_need_executions(
@@ -932,6 +942,8 @@ async def _plan_and_persist_global_needs(  # noqa: PLR0913
     ]
     if not pending:
         return "no_novel_followups"
+    await session.commit()
+    await materialize_pending_lineage_edges(session, pending_owner)
     return accepted
 
 
@@ -981,6 +993,7 @@ async def _ensure_research_inventory(
     plan: ResearchPlan,
     question_graph: QuestionEvidenceGraph,
     context: ResearchContext,
+    pending_owner: list[QuestionLineageEdge] | None = None,
 ) -> str:
     evidence_set_id = attempt.evidence_set_id
     if evidence_set_id is None:
@@ -1014,6 +1027,7 @@ async def _ensure_research_inventory(
         graph=question_graph,
         context=context,
         attempt_id=attempt.id,
+        pending_owner=pending_owner,
     )
     seeded = await seed_need_executions(
         session,
@@ -1147,6 +1161,7 @@ async def execute_attempt_research(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     )
                 await emit_initial_plan_accepted(session, attempt_id=attempt.id, plan=plan)
             context = replace(research_context_from_run(run), attempt_id=attempt_id)
+            pending_lineages: list[QuestionLineageEdge] = []
             evidence_set_id = await _ensure_research_inventory(
                 session,
                 attempt=attempt,
@@ -1154,10 +1169,12 @@ async def execute_attempt_research(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 plan=plan,
                 question_graph=bound_graph,
                 context=context,
+                pending_owner=pending_lineages,
             )
             await persist_main_lookup(session, attempt_id=attempt_id, set_id=evidence_set_id, start=start)
             start_wave = attempt.research_wave if resume else INITIAL_RESEARCH_WAVE
             await session.commit()
+            await materialize_pending_lineage_edges(session, pending_lineages)
             await progress.publish_committed()
         await _run_research_loop(
             factory=factory,

@@ -88,6 +88,7 @@ class QuestionLineageEdge:
     trigger_graph_event_id: str | None = None
     why_needed: str = ""
     relation: str = GENERATED_FROM
+    pending_owner_write: bool = False
 
 
 def empty_grounded_refs() -> dict[str, list[str]]:
@@ -185,6 +186,7 @@ async def record_question_lineage(
     why_needed: str = "",
     trigger_claim_id: str | None = None,
     trigger_graph_event_id: str | None = None,
+    pending_owner: list[QuestionLineageEdge] | None = None,
 ) -> QuestionLineageEdge | None:
     """Idempotent parent/child edge. Cycles are refused, not rewritten."""
     if parent_question_id == child_question_id:
@@ -214,13 +216,37 @@ async def record_question_lineage(
         why_needed=why_needed, trigger_claim_id=trigger_claim_id,
         trigger_graph_event_id=trigger_graph_event_id,
     )
-    return QuestionLineageEdge(
+    edge = QuestionLineageEdge(
         parent_question_id=parent_question_id,
         child_question_id=child_question_id,
         trigger_claim_id=trigger_claim_id,
         trigger_graph_event_id=trigger_graph_event_id,
         why_needed=why_needed,
+        pending_owner_write=True,
     )
+    if pending_owner is not None:
+        pending_owner.append(edge)
+    return edge
+
+
+async def materialize_pending_lineage_edges(
+    session: AsyncSession, edges: Sequence[QuestionLineageEdge],
+) -> None:
+    """Write decomposition facts to the Owner after lineage SQL is committed."""
+    from app.database.models import KnowledgeQuestionRow
+    from app.services.graph_v2.questions import link_decomposition
+
+    for edge in edges:
+        if not edge.pending_owner_write:
+            continue
+        parent = await session.get(KnowledgeQuestionRow, edge.parent_question_id)
+        child = await session.get(KnowledgeQuestionRow, edge.child_question_id)
+        if parent is None or child is None:
+            raise RuntimeError(
+                "KnowledgeQuestion lineage row is missing after commit: "
+                f"{edge.parent_question_id} -> {edge.child_question_id}"
+            )
+        await link_decomposition(session, parent, child)
 
 
 async def lineage_ancestors(session: AsyncSession, question_id: str) -> set[str]:
@@ -277,6 +303,7 @@ async def bind_runtime_needs_to_questions(
     context: ResearchContext,
     attempt_id: str,
     relations: QuestionRelationResolver | None = None,
+    pending_owner: list[QuestionLineageEdge] | None = None,
 ) -> list[ResearchRuntimeNeed]:
     """Attach canonical KnowledgeQuestion ids to persisted runtime needs."""
     customer_id = context.scope.customer_id
@@ -333,6 +360,7 @@ async def bind_runtime_needs_to_questions(
                 why_needed=row.why_needed or row.source_gap,
                 trigger_claim_id=row.trigger_claim_id,
                 trigger_graph_event_id=row.trigger_graph_event_id,
+                pending_owner=pending_owner,
             )
     await session.flush()
     return rows
