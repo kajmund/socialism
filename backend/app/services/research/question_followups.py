@@ -13,7 +13,10 @@ from app.services.research.question_graph import QuestionEvidenceGraph
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from app.services.research.question_iteration import QuestionRelationResolver
+    from app.services.research.question_iteration import (
+        QuestionLineageEdge,
+        QuestionRelationResolver,
+    )
 
 
 async def prepare_iterative_follow_ups(
@@ -24,6 +27,7 @@ async def prepare_iterative_follow_ups(
     accepted: Sequence[RuntimeResearchNeed],
     previous: Sequence[RuntimeResearchNeed],
     relations: QuestionRelationResolver | None = None,
+    pending_owner: list[QuestionLineageEdge] | None = None,
 ) -> list[RuntimeResearchNeed]:
     """Resolve child identities; retrieval and assessment happen during execution."""
     from app.services.research.question_iteration import (
@@ -84,6 +88,7 @@ async def prepare_iterative_follow_ups(
                 why_needed=need.why_needed or need.source_gap,
                 trigger_claim_id=need.trigger_claim_id or None,
                 trigger_graph_event_id=need.trigger_graph_event_id or None,
+                pending_owner=pending_owner,
             )
         if child.id in seen:
             continue
