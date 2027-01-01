@@ -69,6 +69,3 @@ async def persist_decomposition(
         why_needed=why_needed,
     ))
     await session.flush()
-    parent = await session.get(KnowledgeQuestionRow, parent_id)
-    child = await session.get(KnowledgeQuestionRow, child_id)
-    await link_decomposition(session, parent, child)
